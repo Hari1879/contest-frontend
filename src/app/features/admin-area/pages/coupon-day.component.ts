@@ -19,9 +19,7 @@ const PRIZE_LABEL: Record<string, string> = { FIRST: '1st prize', SECOND: '2nd p
         <h2 id="day-h">{{ isToday() ? 'Today' : 'Day' }} · {{ r()?.date ?? '…' }}</h2>
         <div class="a-row">
           <button type="button" class="a-btn" (click)="shift(-1)" aria-label="Previous day">‹ Previous day</button>
-          <label class="a-field d-date">Date
-            <input class="a-input" type="date" [ngModel]="r()?.date ?? ''" (ngModelChange)="pick($event)" />
-          </label>
+          <input class="a-input d-date" type="date" aria-label="Pick a date" [ngModel]="r()?.date ?? ''" (ngModelChange)="pick($event)" />
           <button type="button" class="a-btn" (click)="shift(1)" [disabled]="isToday()" aria-label="Next day">Next day ›</button>
           <button type="button" class="a-btn" (click)="pick('')" [disabled]="isToday()">Today</button>
         </div>
@@ -119,9 +117,12 @@ const PRIZE_LABEL: Record<string, string> = { FIRST: '1st prize', SECOND: '2nd p
     </section>
   `,
   styles: `
-    .d-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-end; }
-    .d-date { min-width: 160px; }
-    .c-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    .d-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
+    .d-head h2 { margin: 0; }
+    .d-head .a-row { align-items: center; gap: 8px; }
+    .d-date { width: 170px; }
+    .c-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 1000px) { .c-tiles { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); } }
     .c-tile { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 12px; padding: 14px; display: grid; gap: 4px; }
     .c-tile span { font-size: 13px; color: var(--c-muted); font-weight: 600; }
     .c-tile strong { font-size: 28px; line-height: 1.1; }

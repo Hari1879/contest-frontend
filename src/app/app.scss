@@ -69,6 +69,22 @@
 :host:has(app-admin-auth) .brand-logo-light-bg { display: block; }
 :host:has(app-admin-auth) .app-footer { background: #55438f; color: #f4f1ff; }
 
+// Admin area (/admin, /admin/login): full desktop width, a light non-sticky header (the admin shell has its own nav bar)
+// and no customer footer line. Without this the admin screens were squeezed into the 520px phone column.
+:host:has(app-admin-shell), :host:has(app-admin-login) {
+  .app-main { max-width: 1440px; padding: 16px 20px 32px; }
+  .app-header { position: static; background: #ffffff; color: var(--c-ink); border-bottom: 1px solid var(--c-border); }
+  .brand-logo-dark-bg { display: none; }
+  .brand-logo-light-bg { display: block; }
+  .app-footer { display: none; }
+}
+
+@media (max-width: 700px) {
+  :host:has(app-admin-shell), :host:has(app-admin-login) {
+    .app-main { padding: 12px 12px 24px; }
+  }
+}
+
 .app-footer {
   padding: 16px;
   padding-bottom: max(16px, env(safe-area-inset-bottom));

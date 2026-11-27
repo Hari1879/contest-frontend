@@ -69,7 +69,7 @@ function mark(own: string[], other: string[]): DiffLine[] {
           <tbody>
             @for (e of items(); track e.id) {
               <tr>
-                <th scope="row" class="l">{{ e.createdAt }}</th>
+                <th scope="row" class="l"><time [attr.datetime]="e.createdAt">{{ when(e.createdAt) }}</time></th>
                 <td class="l">{{ e.adminId ?? '-' }}</td>
                 <td class="l">{{ e.action }}</td>
                 <td class="l">{{ e.entity }}{{ e.entityId ? ' ' + e.entityId : '' }}</td>
@@ -109,6 +109,15 @@ export class AuditComponent {
   private readonly api = inject(AdminApiService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** "2026-11-21T06:30:00Z" -> "21 Nov 2026, 12:00 pm IST". */
+  protected when(iso: string): string {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return `${new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    }).format(d)} IST`;
+  }
 
   protected readonly from = signal('');
   protected readonly to = signal('');

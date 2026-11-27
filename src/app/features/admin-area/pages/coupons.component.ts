@@ -71,7 +71,7 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
           <div class="c-tile"><span>Not entered (rejected attempts)</span><strong>{{ rejectedTotal() }}</strong><small>see breakdown below</small></div>
         </section>
 
-        <section class="card" aria-labelledby="prog-h">
+        <section class="card c-prog" aria-labelledby="prog-h">
           <h2 id="prog-h">Progress</h2>
           <p class="small muted">Coupons won ({{ x.slots.won }} of {{ x.slots.planned }})</p>
           <div class="a-bar" role="progressbar" aria-label="Coupons won" [attr.aria-valuenow]="pct(x.slots.won, x.slots.planned)" aria-valuemin="0" aria-valuemax="100"><i [style.width.%]="pct(x.slots.won, x.slots.planned)"></i></div>
@@ -293,7 +293,10 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
   styles: `
     .c-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start; }
     .c-actions { margin-top: 0; }
-    .c-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .c-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 1100px) { .c-tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); } }
+    .c-prog p { margin: 14px 0 6px; }
+    .c-prog p:first-of-type { margin-top: 4px; }
     .c-tile { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 12px; padding: 14px; display: grid; gap: 4px; }
     .c-tile span { font-size: 13px; color: var(--c-muted); font-weight: 600; }
     .c-tile strong { font-size: 28px; line-height: 1.1; }
@@ -307,7 +310,7 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
     .c-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     .c-filters { margin-bottom: 8px; }
     .c-search { min-width: 240px; flex: 1; }
-    .c-sec { margin: 8px 0 0; font-size: 20px; }
+    .c-sec { margin: 8px 0 -4px; font-size: 20px; }
     .c-cap { caption-side: top; text-align: left; padding: 4px 0 8px; font-size: 15px; }
     .c-dim { color: #b0bac3; }
     .c-total th, .c-total td { font-weight: 700; background: #f6f9f9; }

@@ -1,4 +1,7 @@
 .a-wrap { max-width: 1280px; margin: 0 auto; padding: 16px 0 48px; display: grid; gap: 16px; }
+/* Each page's sections get the same 16px rhythm (cards used to touch each other). */
+.a-wrap > :not(router-outlet) { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.a-wrap h1 { margin: 0; }
 .a-wrap h1 { font-size: 26px; }
 .a-nav {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
@@ -8,6 +11,7 @@
 .a-nav nav a { color: #fff; text-decoration: none; padding: 6px 12px; border-radius: 8px; }
 .a-nav nav a.on { background: var(--c-primary); }
 .a-nav .a-user { color: var(--c-gold-2); }
+.a-nav .a-brand { font-size: 17px; letter-spacing: .02em; }
 .a-nav .a-nav-sep { opacity: .4; align-self: center; }
 .a-nav .a-nav-label { align-self: center; font-size: 13px; opacity: .75; }
 
@@ -24,8 +28,13 @@
 .a-row { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
 .a-field { display: grid; gap: 4px; font-size: 14px; font-weight: 600; min-width: 150px; }
 .a-input {
-  min-height: 40px; padding: 0 10px; border: 1.5px solid var(--c-border); border-radius: 8px;
+  height: 40px; min-height: 40px; padding: 0 10px; border: 1.5px solid var(--c-border); border-radius: 8px;
   font: inherit; font-weight: 400; background: #fff; color: var(--c-text); width: 100%;
+}
+/* Selects match the text inputs (WebKit ignores min-height on native selects). */
+select.a-input {
+  appearance: none; -webkit-appearance: none; padding-right: 32px; text-align: left;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23627481' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;
 }
 .a-input:focus-visible { outline: 3px solid var(--c-gold); outline-offset: 1px; }
 .a-input[aria-invalid='true'] { border-color: var(--c-error); }
@@ -45,6 +54,11 @@
 .a-table thead th { background: #eef4f4; }
 .a-table td.l, .a-table th.l { text-align: left; }
 .a-table .a-input { width: 84px; text-align: right; }
+.a-table select.a-input { width: auto; min-width: 160px; text-align: left; }
+/* The first column is sticky; keep the header cell tinted like the rest of the header row. */
+.a-table thead th:first-child { background: #eef4f4; z-index: 2; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+.a-lock { vertical-align: -1px; margin-left: 2px; }
 .a-cell small { display: block; font-size: 11px; color: var(--c-muted); }
 .a-locked { background: #f1f3f4; color: var(--c-muted); }
 .a-ok { background: var(--c-success-bg); color: var(--c-success); font-weight: 700; }
