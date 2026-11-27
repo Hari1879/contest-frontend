@@ -51,6 +51,33 @@ export interface CouponDayReport {
   winners: CouponEntryRow[];
 }
 
+export type TrendPeriod = 'day' | 'week' | 'month' | 'year';
+
+/** One period (day / Mon-Sun week / month / year, IST) of GET /admin/coupons/trends. */
+export interface TrendBucket {
+  start: string;
+  end: string;
+  entries: number;
+  participants: number;
+  won: number;
+  lost: number;
+  wonValue: number;
+  y11Won: number;
+  y21Won: number;
+  y11Entries: number;
+  y21Entries: number;
+  redeemed: number;
+  redeemedValue: number;
+  notEntered: number;
+}
+
+export interface CouponTrends {
+  period: TrendPeriod;
+  from: string | null;
+  to: string | null;
+  buckets: TrendBucket[];
+}
+
 export interface CouponStoreRow {
   storeCode: string;
   storeName: string;

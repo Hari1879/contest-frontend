@@ -13,7 +13,7 @@ import {
   RewardPlan,
   ValidationResult,
 } from './reward-plan.models';
-import { CouponDashboard, CouponDayReport, CouponEntryPage, CouponEntryQuery } from './coupons-admin.models';
+import { CouponDashboard, CouponDayReport, CouponEntryPage, CouponEntryQuery, CouponTrends, TrendPeriod } from './coupons-admin.models';
 
 export interface AuditQuery {
   from: string;
@@ -155,6 +155,13 @@ export class AdminApiService {
     let params = new HttpParams().set('campaignId', campaignId);
     if (date) params = params.set('date', date);
     return this.http.get<CouponDayReport>(`${this.base}/coupons/day`, { params, withCredentials: true });
+  }
+
+  /** Chart series: one row per day (last 31 days) / week / month / year of the campaign. */
+  couponTrends(campaignId: string, period: TrendPeriod): Observable<CouponTrends> {
+    return this.http.get<CouponTrends>(`${this.base}/coupons/trends`, {
+      params: new HttpParams().set('campaignId', campaignId).set('period', period), withCredentials: true,
+    });
   }
 
   couponEntries(q: CouponEntryQuery): Observable<CouponEntryPage> {

@@ -20,6 +20,11 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./pages/coupons.component').then((m) => m.CouponsAdminComponent),
       },
       {
+        path: 'charts',
+        title: 'V-Fest charts',
+        loadComponent: () => import('./pages/charts.component').then((m) => m.ChartsComponent),
+      },
+      {
         // Old payout-contest dashboard (Razorpay reward pools), kept for reference.
         path: 'payout',
         title: 'Payout dashboard',
