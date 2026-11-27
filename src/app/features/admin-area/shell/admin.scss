@@ -8,6 +8,8 @@
 .a-nav nav a { color: #fff; text-decoration: none; padding: 6px 12px; border-radius: 8px; }
 .a-nav nav a.on { background: var(--c-primary); }
 .a-nav .a-user { color: var(--c-gold-2); }
+.a-nav .a-nav-sep { opacity: .4; align-self: center; }
+.a-nav .a-nav-label { align-self: center; font-size: 13px; opacity: .75; }
 
 .a-btn {
   min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1.5px solid var(--c-border);

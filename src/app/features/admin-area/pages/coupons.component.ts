@@ -1,9 +1,12 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, EMPTY, Subject, switchMap, tap, timer } from 'rxjs';
 import { ADMIN_COUPON_CAMPAIGN } from '../../../core/config/campaign.config';
 import { AdminApiService } from '../data/admin-api.service';
+import { CouponDayComponent } from './coupon-day.component';
 import {
   CouponDashboard, CouponEntryPage, CouponEntryQuery, CouponStoreRow, REJECT_REASON_LABELS,
 } from '../data/coupons-admin.models';
@@ -19,11 +22,11 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
  */
 @Component({
   selector: 'app-coupons-admin',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink, CouponDayComponent],
   template: `
     <div class="c-head">
       <div>
-        <h1>V-Fest coupons</h1>
+        <h1>V-Fest dashboard</h1>
         @if (d(); as x) {
           @if (x.campaign; as c) {
             <p class="small muted">
@@ -40,15 +43,25 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
       </div>
     </div>
 
-    @if (firstLoad()) {
+    @if (forbidden()) {
+      <div class="card a-empty">Your role can't view the V-Fest dashboard. Go to the <a routerLink="/admin/reward-plan">Reward plan</a>.</div>
+    } @else {
+    <app-coupon-day [campaignId]="campaignId" (showParticipants)="showDay($event)" />
+    }
+
+    @if (forbidden()) {
+    } @else if (firstLoad()) {
       <div class="card stack" aria-busy="true">@for (i of [1, 2, 3, 4]; track i) { <div class="a-skel"></div> }</div>
     } @else if (d(); as x) {
       @if (!x.campaign) {
         <div class="card a-empty">Campaign {{ campaignId }} does not exist yet. Create it with <code>npm run campaign:vfest -- create</code>.</div>
       } @else {
+        <h2 class="c-sec">Whole campaign ({{ x.campaign.startsOn }} to {{ x.campaign.endsOn }})</h2>
         <!-- KPI tiles -->
         <section class="c-tiles" aria-label="Totals">
-          <div class="c-tile"><span>Total entries</span><strong>{{ x.entries.total }}</strong><small>{{ x.entries.uniquePhones }} unique phones</small></div>
+          <div class="c-tile"><span>Participants</span><strong>{{ x.entries.uniquePhones }}</strong><small>different phone numbers</small></div>
+          <div class="c-tile"><span>Total entries</span><strong>{{ x.entries.total }}</strong><small>1 per IMEI</small></div>
+          <div class="c-tile c-good"><span>Total value won</span><strong>Rs {{ fmt(x.coupons.issuedValue) }}</strong><small>{{ x.coupons.issued }} coupons</small></div>
           <div class="c-tile c-good"><span>Winners</span><strong>{{ x.entries.won }}</strong><small>Rs {{ fmt(x.coupons.issuedValue) }} in coupons</small></div>
           <div class="c-tile"><span>Did not win</span><strong>{{ x.entries.lost }}</strong><small>{{ pct(x.entries.won, x.entries.total) }}% win rate</small></div>
           <div class="c-tile c-good"><span>Coupons redeemed (claimed at store)</span><strong>{{ x.coupons.redeemed }}</strong><small>Rs {{ fmt(x.coupons.redeemedValue) }}</small></div>
@@ -87,29 +100,42 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
           </table>
         </section>
 
-        <!-- Prize tiers -->
-        <section class="card a-scroll" aria-labelledby="tier-h">
-          <h2 id="tier-h">Prize tiers (won vs still to win)</h2>
-          @if (!x.slots.tiers.length) {
-            <p class="a-empty">Prize slots are not seeded yet.</p>
-          } @else {
-            <table class="a-table">
-              <thead><tr>
-                <th scope="col" class="l">Model · prize</th><th scope="col">Planned</th><th scope="col">Won</th>
-                <th scope="col">Still to win</th><th scope="col">Available now</th><th scope="col">Releases later</th><th scope="col" class="l">Won</th>
-              </tr></thead>
-              <tbody>
-                @for (t of x.slots.tiers; track t.model + t.tierNo) {
-                  <tr>
-                    <th scope="row" class="l">{{ t.model }} · {{ tierLabel(t.tierNo) }} · Rs {{ fmt(t.amount) }}</th>
-                    <td>{{ t.planned }}</td><td>{{ t.won }}</td><td>{{ t.unclaimed }}</td><td>{{ t.availableNow }}</td><td>{{ t.upcoming }}</td>
-                    <td class="l"><div class="a-bar" role="progressbar" [attr.aria-label]="t.model + ' ' + tierLabel(t.tierNo) + ' won'" [attr.aria-valuenow]="pct(t.won, t.planned)" aria-valuemin="0" aria-valuemax="100"><i [style.width.%]="pct(t.won, t.planned)"></i></div></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          }
-        </section>
+        <!-- Prize list: Y11 and Y21 only -->
+        @if (x.prizePlan?.length) {
+          <section class="card stack" aria-labelledby="tier-h">
+            <h2 id="tier-h">Prize list (Y11 and Y21)</h2>
+            <p class="small muted">Each cell = won / planned for that campaign day. Prizes not won on their day roll over to the next day.</p>
+            @for (m of x.prizePlan; track m.model) {
+              <div class="a-scroll">
+                <table class="a-table">
+                  <caption class="c-cap"><strong>{{ m.model }}</strong> · {{ m.won }} of {{ m.planned }} coupons won · plan value Rs {{ fmt(m.value) }}</caption>
+                  <thead><tr>
+                    <th scope="col" class="l">Prize</th><th scope="col">Amount</th>
+                    @for (d of m.dayTotals; track d.dayNo) { <th scope="col">Day {{ d.dayNo }}</th> }
+                    <th scope="col">Total</th><th scope="col">Won</th><th scope="col">Left</th><th scope="col" class="l">Won</th>
+                  </tr></thead>
+                  <tbody>
+                    @for (t of m.tiers; track t.tierNo) {
+                      <tr>
+                        <th scope="row" class="l">{{ tierLabel(t.tierNo) }}</th><td>Rs {{ fmt(t.amount) }}</td>
+                        @for (d of t.days; track d.dayNo) { <td [class.c-dim]="!d.planned">{{ d.planned ? d.won + ' / ' + d.planned : '—' }}</td> }
+                        <td>{{ t.planned }}</td><td>{{ t.won }}</td><td>{{ t.unclaimed }}</td>
+                        <td class="l"><div class="a-bar" role="progressbar" [attr.aria-label]="m.model + ' ' + tierLabel(t.tierNo) + ' won'" [attr.aria-valuenow]="pct(t.won, t.planned)" aria-valuemin="0" aria-valuemax="100"><i [style.width.%]="pct(t.won, t.planned)"></i></div></td>
+                      </tr>
+                    }
+                    <tr class="c-total">
+                      <th scope="row" class="l">All prizes</th><td></td>
+                      @for (d of m.dayTotals; track d.dayNo) { <td>{{ d.won }} / {{ d.planned }}</td> }
+                      <td>{{ m.planned }}</td><td>{{ m.won }}</td><td>{{ m.planned - m.won }}</td><td></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+        } @else {
+          <section class="card a-empty">Prize slots are not seeded yet.</section>
+        }
 
         <!-- Daily -->
         <section class="card a-scroll" aria-labelledby="day-h">
@@ -174,6 +200,7 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
       <div class="card a-empty">Coupon data is unavailable.</div>
     }
 
+    @if (!forbidden()) {
     <!-- Participants -->
     <section class="card" aria-labelledby="ppl-h" id="participants">
       <h2 id="ppl-h">Participants</h2>
@@ -260,6 +287,7 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
         <div class="a-skel"></div>
       }
     </section>
+    }
     <p class="small muted">Dashboard refreshes every 30 seconds. Last updated {{ d()?.generatedAtIst ?? '—' }}.</p>
   `,
   styles: `
@@ -279,6 +307,10 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
     .c-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     .c-filters { margin-bottom: 8px; }
     .c-search { min-width: 240px; flex: 1; }
+    .c-sec { margin: 8px 0 0; font-size: 20px; }
+    .c-cap { caption-side: top; text-align: left; padding: 4px 0 8px; font-size: 15px; }
+    .c-dim { color: #b0bac3; }
+    .c-total th, .c-total td { font-weight: 700; background: #f6f9f9; }
     .link-btn { background: none; border: 0; color: var(--c-primary); text-decoration: underline; cursor: pointer; font: inherit; }
   `,
 })
@@ -291,6 +323,8 @@ export class CouponsAdminComponent {
   protected readonly fmt = formatInr;
   protected readonly d = signal<CouponDashboard | null>(null);
   protected readonly firstLoad = signal(true);
+  /** 403: the signed-in role (approver) may not see coupon data. */
+  protected readonly forbidden = signal(false);
   protected readonly refreshing = signal(false);
   protected readonly downloading = signal(false);
   protected readonly page = signal<CouponEntryPage | null>(null);
@@ -322,8 +356,8 @@ export class CouponsAdminComponent {
     this.entriesLoad
       .pipe(
         switchMap((query) => this.api.couponEntries(query).pipe(
-          catchError(() => {
-            this.toast.error('Could not load participants.');
+          catchError((e: unknown) => {
+            if (!(e instanceof HttpErrorResponse && e.status === 403)) this.toast.error('Could not load participants.');
             return EMPTY;
           }),
         )),
@@ -359,6 +393,13 @@ export class CouponsAdminComponent {
     document.getElementById('participants')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   }
 
+  /** From the day view: list everyone who entered on that date. */
+  protected showDay(date: string): void {
+    this.search = '';
+    this.setFilter({ date, result: '', couponStatus: '', q: '' });
+    document.getElementById('participants')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }
+
   protected downloadEntries(): void {
     this.download(this.api.couponEntriesCsv(this.q()), `vfest-entries-${this.stamp()}.csv`);
   }
@@ -387,7 +428,13 @@ export class CouponsAdminComponent {
         this.firstLoad.set(false);
         this.refreshing.set(false);
       }),
-      catchError(() => {
+      catchError((e: unknown) => {
+        if (e instanceof HttpErrorResponse && e.status === 403) {
+          this.forbidden.set(true);
+          this.firstLoad.set(false);
+          this.refreshing.set(false);
+          return EMPTY;
+        }
         this.toast.error('Could not refresh the coupon dashboard.');
         this.firstLoad.set(false);
         this.refreshing.set(false);

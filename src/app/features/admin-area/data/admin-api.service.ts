@@ -13,7 +13,7 @@ import {
   RewardPlan,
   ValidationResult,
 } from './reward-plan.models';
-import { CouponDashboard, CouponEntryPage, CouponEntryQuery } from './coupons-admin.models';
+import { CouponDashboard, CouponDayReport, CouponEntryPage, CouponEntryQuery } from './coupons-admin.models';
 
 export interface AuditQuery {
   from: string;
@@ -148,6 +148,13 @@ export class AdminApiService {
       params: new HttpParams().set('campaignId', campaignId),
       withCredentials: true,
     });
+  }
+
+  /** One day's participants and winners. date = YYYY-MM-DD (IST); omitted = today. */
+  couponDay(campaignId: string, date?: string): Observable<CouponDayReport> {
+    let params = new HttpParams().set('campaignId', campaignId);
+    if (date) params = params.set('date', date);
+    return this.http.get<CouponDayReport>(`${this.base}/coupons/day`, { params, withCredentials: true });
   }
 
   couponEntries(q: CouponEntryQuery): Observable<CouponEntryPage> {

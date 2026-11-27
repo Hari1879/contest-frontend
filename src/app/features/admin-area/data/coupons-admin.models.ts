@@ -2,6 +2,8 @@
 export interface CouponDashboard {
   generatedAt: string;
   generatedAtIst: string;
+  /** Today's date in IST (YYYY-MM-DD). */
+  today?: string;
   campaign: { id: string; name: string; rewardMode: string; isActive: boolean; startsOn: string; endsOn: string } | null;
   load: { activeStores: number; imeis: number };
   entries: { total: number; won: number; lost: number; uniquePhones: number };
@@ -17,9 +19,36 @@ export interface CouponDashboard {
     model: string; slotsPlanned: number; slotsWon: number; slotsUnclaimed: number; planValue: number;
     entries: number; won: number; lost: number; redeemed: number; active: number; expired: number;
   }[];
+  /** Y11 / Y21 prize list: each prize with its plan per campaign day and how many were won. */
+  prizePlan?: ModelPrizePlan[];
   days: { date: string; entries: number; won: number; lost: number; wonValue: number; redeemed: number }[];
   stores: CouponStoreRow[];
   rejected: { outcome: string; reason: string; count: number }[];
+}
+
+export interface PrizeDayCount { dayNo: number; planned: number; won: number }
+
+export interface ModelPrizePlan {
+  model: string;
+  planned: number;
+  won: number;
+  value: number;
+  tiers: { tierNo: number; tier: string; amount: number; planned: number; won: number; unclaimed: number; value: number; days: PrizeDayCount[] }[];
+  dayTotals: PrizeDayCount[];
+}
+
+/** GET /admin/coupons/day?date= — one day's participants and winners (IST). */
+export interface CouponDayReport {
+  date: string;
+  generatedAtIst: string;
+  totals: {
+    entries: number; participants: number; won: number; lost: number; wonValue: number;
+    redeemed: number; redeemedValue: number; notEntered: number;
+  };
+  models: { model: string; entries: number; won: number; lost: number; wonValue: number }[];
+  prizes: { model: string; amount: number; won: number }[];
+  stores: { storeCode: string; storeName: string; entries: number; participants: number; won: number; wonValue: number; redeemed: number }[];
+  winners: CouponEntryRow[];
 }
 
 export interface CouponStoreRow {
@@ -63,6 +92,8 @@ export interface CouponEntryRow {
   storeCode: string;
   storeName: string;
   amount: number | null;
+  /** FIRST / SECOND / THIRD prize of the model (winners only). */
+  tier?: string | null;
   couponCode: string | null;
   couponStatus: 'active' | 'redeemed' | 'expired' | null;
   expiresAtIst: string | null;

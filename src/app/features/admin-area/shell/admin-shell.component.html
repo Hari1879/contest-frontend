@@ -1,11 +1,13 @@
 <header class="a-nav">
   <strong class="a-brand">Admin</strong>
   <nav aria-label="Admin sections">
-    <a routerLink="/admin" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">Dashboard</a>
+    <a routerLink="/admin" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">V-Fest dashboard</a>
+    <a routerLink="/admin/audit" routerLinkActive="on">Audit</a>
+    <span class="a-nav-sep" aria-hidden="true">|</span>
+    <span class="a-nav-label">Old payout contest:</span>
+    <a routerLink="/admin/payout" routerLinkActive="on">Payout dashboard</a>
     <a routerLink="/admin/reward-plan" routerLinkActive="on">Reward plan</a>
     <a routerLink="/admin/models" routerLinkActive="on">Models</a>
-    <a routerLink="/admin/coupons" routerLinkActive="on">V-Fest coupons</a>
-    <a routerLink="/admin/audit" routerLinkActive="on">Audit</a>
   </nav>
   <span class="a-user small muted">
     {{ user()?.email }} @if (user(); as u) { ({{ u.role }}) }

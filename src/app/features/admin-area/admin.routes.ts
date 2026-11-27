@@ -13,9 +13,16 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () => import('./shell/admin-shell.component').then((m) => m.AdminShellComponent),
     children: [
       {
+        // The V-Fest offline-coupon contest is the live campaign: its dashboard is the admin home page.
         path: '',
         pathMatch: 'full',
-        title: 'Admin dashboard',
+        title: 'V-Fest dashboard',
+        loadComponent: () => import('./pages/coupons.component').then((m) => m.CouponsAdminComponent),
+      },
+      {
+        // Old payout-contest dashboard (Razorpay reward pools), kept for reference.
+        path: 'payout',
+        title: 'Payout dashboard',
         loadComponent: () => import('./pages/dashboard.component').then((m) => m.DashboardComponent),
       },
       {
@@ -29,11 +36,7 @@ export const ADMIN_ROUTES: Routes = [
         title: 'Phone models',
         loadComponent: () => import('./pages/models.component').then((m) => m.ModelsComponent),
       },
-      {
-        path: 'coupons',
-        title: 'V-Fest coupons',
-        loadComponent: () => import('./pages/coupons.component').then((m) => m.CouponsAdminComponent),
-      },
+      { path: 'coupons', pathMatch: 'full', redirectTo: '' },
       {
         path: 'audit',
         title: 'Audit log',
