@@ -4,6 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "start:vfest-test": "ng serve --configuration vfest-local",
     "build": "ng build",
     "postbuild": "node scripts/ngsw-exclude-admin.mjs && node scripts/check-prod-build.mjs",
     "check:prod-build": "node scripts/check-prod-build.mjs",

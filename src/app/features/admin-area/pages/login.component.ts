@@ -40,6 +40,18 @@ const REASONS: Record<string, string> = {
       <button class="btn btn-primary" type="submit" [disabled]="busy()">Sign in</button>
     </form>
   `,
+  // The login route sits outside the admin shell, so admin.scss is not loaded here: the fields need their own styles.
+  styles: `
+    label { display: block; margin-bottom: -8px; font-weight: 600; color: var(--c-text); }
+    input {
+      display: block; width: 100%; min-height: 44px; padding: 0 12px;
+      border: 1.5px solid var(--c-border); border-radius: 8px;
+      background: #fff; color: var(--c-text); font: inherit;
+    }
+    input:focus-visible { outline: 3px solid var(--c-gold); outline-offset: 1px; border-color: var(--c-primary); }
+    input.ng-invalid.ng-touched { border-color: var(--c-error); }
+    button { width: 100%; }
+  `,
 })
 export class AdminLoginComponent implements OnDestroy {
   private readonly api = inject(AdminApiService);
