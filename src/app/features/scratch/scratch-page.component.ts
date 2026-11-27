@@ -13,7 +13,7 @@ import {
   takeUntil,
   timer,
 } from 'rxjs';
-import { ClaimStatusResponse } from '../../core/models/contest.models';
+import { ClaimLookupResponse, ClaimStatusResponse, isCouponResponse } from '../../core/models/contest.models';
 import { ContestApiService } from '../../core/services/contest-api.service';
 import { EntryStateService } from '../../core/services/entry-state.service';
 import { InrPipe } from '../../shared/inr.pipe';
@@ -233,7 +233,9 @@ export class ScratchPageComponent implements OnInit {
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.checking.set(false)),
     ).subscribe({
-      next: (response) => {
+      next: (lookup) => {
+        if (this.openCouponPage(lookup)) return;
+        const response = lookup as ClaimStatusResponse;
         this.applyClaimResponse(response, this.awaitingPaymentStatus() ? 'payment' : 'link');
         if (response.status === 'pending' || response.status === 'processing') {
           this.startPolling(this.awaitingPaymentStatus() ? 'payment' : 'link');
@@ -268,7 +270,8 @@ export class ScratchPageComponent implements OnInit {
           this.stopPolling();
           return;
         }
-        this.applyClaimResponse(response, mode);
+        if (this.openCouponPage(response)) return;
+        this.applyClaimResponse(response as ClaimStatusResponse, mode);
       },
       complete: () => {
         if (this.destroyRef.destroyed) return;
@@ -279,6 +282,14 @@ export class ScratchPageComponent implements OnInit {
         this.pollingSubscription = null;
       },
     });
+  }
+
+  /** Offline-coupon wins have no payout: hand over to the coupon page. */
+  private openCouponPage(response: ClaimLookupResponse | null | undefined): boolean {
+    if (!isCouponResponse(response)) return false;
+    this.stopPolling();
+    void this.router.navigate(['/claim', this.claimToken], { replaceUrl: true });
+    return true;
   }
 
   private applyClaimResponse(response: ClaimStatusResponse, mode: PollMode): void {

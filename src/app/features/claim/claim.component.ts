@@ -3,10 +3,11 @@ import { Component, DestroyRef, inject, InjectionToken, OnInit, signal } from '@
 import { Meta } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { ClaimStatusResponse } from '../../core/models/contest.models';
+import { ClaimLookupResponse, ClaimStatusResponse, CouponResponse, isCouponResponse } from '../../core/models/contest.models';
 import { ContestApiService } from '../../core/services/contest-api.service';
 import { safeRazorpayUrl } from '../../core/utils/claim-url';
 import { InrPipe } from '../../shared/inr.pipe';
+import { CouponViewComponent } from './coupon-view.component';
 
 type Phase =
   | 'loading'
@@ -17,7 +18,8 @@ type Phase =
   | 'failed'
   | 'expired'
   | 'error'
-  | 'stalled';
+  | 'stalled'
+  | 'coupon';
 
 export const FAST_POLL_MS = 3000;
 export const SLOW_POLL_MS = 10_000;
@@ -37,10 +39,15 @@ const REDIRECT_FLAG = 'contest.claimRedirected.';
 
 @Component({
   selector: 'app-claim',
-  imports: [InrPipe],
+  imports: [InrPipe, CouponViewComponent],
   template: `
     <main class="claim stack" aria-live="polite">
       @switch (phase()) {
+        @case ('coupon') {
+          @if (coupon(); as c) {
+            <app-coupon-view [token]="token" [initial]="c" />
+          }
+        }
         @case ('loading') {
           <p><span class="spinner" aria-hidden="true"></span> Checking your reward…</p>
         }
@@ -109,8 +116,10 @@ export class ClaimComponent implements OnInit {
   protected readonly redirectScheduled = signal(false);
   protected readonly connectionIssue = signal(false);
   protected readonly errorMessage = signal('');
+  /** Offline-coupon campaigns: no payout, the page shows the coupon instead. */
+  protected readonly coupon = signal<CouponResponse | null>(null);
 
-  private token = '';
+  protected token = '';
   private payoutUrl = '';
   private pollStart = 0;
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -187,7 +196,7 @@ export class ClaimComponent implements OnInit {
 
   private resumeCheck(): void {
     const p = this.phase();
-    if (p === 'paid' || p === 'failed' || p === 'error' || this.requestingNewLink()) return;
+    if (p === 'paid' || p === 'failed' || p === 'error' || p === 'coupon' || this.requestingNewLink()) return;
     this.check();
   }
 
@@ -219,12 +228,24 @@ export class ClaimComponent implements OnInit {
     this.schedule();
   }
 
-  private apply(res: ClaimStatusResponse): void {
+  private apply(res: ClaimLookupResponse): void {
     if (!res || typeof res !== 'object') {
       this.connectionIssue.set(true);
       this.schedule();
       return;
     }
+    if (isCouponResponse(res)) {
+      // No polling, no redirect, no payout states for coupons.
+      this.clearPoll();
+      this.clearRedirect();
+      this.coupon.set(res);
+      this.phase.set('coupon');
+      return;
+    }
+    this.applyPayout(res);
+  }
+
+  private applyPayout(res: ClaimStatusResponse): void {
     this.amount.set(Number(res.amount) || 0);
     this.canRequestNewLink.set(!!res.canRequestNewLink);
     switch (res.status) {

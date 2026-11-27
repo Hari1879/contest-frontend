@@ -13,6 +13,7 @@ import {
   RewardPlan,
   ValidationResult,
 } from './reward-plan.models';
+import { CouponDashboard, CouponEntryPage, CouponEntryQuery } from './coupons-admin.models';
 
 export interface AuditQuery {
   from: string;
@@ -138,6 +139,41 @@ export class AdminApiService {
     return this.http
       .put(`${this.base}/model-pool-map`, { mappings }, { withCredentials: true })
       .pipe(switchMap(() => this.getModels()));
+  }
+
+  // ---- V-Fest offline coupons --------------------------------------------------------------
+
+  couponDashboard(campaignId: string): Observable<CouponDashboard> {
+    return this.http.get<CouponDashboard>(`${this.base}/coupons/dashboard`, {
+      params: new HttpParams().set('campaignId', campaignId),
+      withCredentials: true,
+    });
+  }
+
+  couponEntries(q: CouponEntryQuery): Observable<CouponEntryPage> {
+    return this.http.get<CouponEntryPage>(`${this.base}/coupons/entries`, { params: this.couponParams(q), withCredentials: true });
+  }
+
+  /** CSV downloads go through HttpClient so the admin session cookie is sent. */
+  couponEntriesCsv(q: CouponEntryQuery): Observable<Blob> {
+    const { page: _p, limit: _l, ...rest } = q;
+    return this.http.get(`${this.base}/coupons/entries.csv`, {
+      params: this.couponParams(rest), withCredentials: true, responseType: 'blob',
+    });
+  }
+
+  couponWeeklyStatementCsv(campaignId: string): Observable<Blob> {
+    return this.http.get(`${this.base}/coupons/weekly-statement.csv`, {
+      params: new HttpParams().set('campaignId', campaignId), withCredentials: true, responseType: 'blob',
+    });
+  }
+
+  private couponParams(q: Partial<CouponEntryQuery>): HttpParams {
+    let params = new HttpParams();
+    for (const [k, v] of Object.entries(q)) {
+      if (v !== '' && v !== null && v !== undefined) params = params.set(k, String(v));
+    }
+    return params;
   }
 
   getAudit(q: AuditQuery): Observable<AuditEntry[]> {

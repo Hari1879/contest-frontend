@@ -3,9 +3,11 @@ import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, of, timeout, TimeoutError } from 'rxjs';
 import { CAMPAIGN_CONFIG } from '../config/campaign.config';
 import {
+  ClaimLookupResponse,
   ClaimStatusResponse,
   ContestEntryRequest,
   ContestEntryResponse,
+  CouponResponse,
   EntryOutcome,
 } from '../models/contest.models';
 
@@ -26,12 +28,23 @@ export class ContestApiService {
     return this.http.get<unknown>(`${this.apiBaseUrl}/health`).pipe(timeout(this.config.requestTimeoutMs));
   }
 
-  getClaim(token: string): Observable<ClaimStatusResponse> {
+  getClaim(token: string): Observable<ClaimLookupResponse> {
     return this.http
-      .get<ClaimStatusResponse>(`${this.apiBaseUrl}/contest/claims/${encodeURIComponent(token)}`, {
+      .get<ClaimLookupResponse>(`${this.apiBaseUrl}/contest/claims/${encodeURIComponent(token)}`, {
         headers: this.config.appKey ? { 'x-app-key': this.config.appKey } : {},
         cache: 'no-store',
       })
+      .pipe(timeout(this.config.requestTimeoutMs));
+  }
+
+  /** Offline coupon: customer confirms redemption at the store counter. Idempotent server-side. */
+  redeemCoupon(token: string): Observable<CouponResponse> {
+    return this.http
+      .post<CouponResponse>(
+        `${this.apiBaseUrl}/contest/claims/${encodeURIComponent(token)}/redeem`,
+        {},
+        { headers: this.config.appKey ? { 'x-app-key': this.config.appKey } : {}, cache: 'no-store' },
+      )
       .pipe(timeout(this.config.requestTimeoutMs));
   }
 
@@ -114,6 +127,9 @@ export class ContestApiService {
       case 'rejected':
       case 'campaign_closed':
       case 'model_not_eligible':
+      case 'not_eligible':
+      case 'not_open':
+      case 'coupons_exhausted':
         return { kind: res.status, message };
       default:
         return { kind: 'server_error' };

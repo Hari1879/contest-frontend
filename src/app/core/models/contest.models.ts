@@ -9,7 +9,11 @@ export type RewardsApiStatus =
   | 'duplicate'
   | 'rejected'
   | 'campaign_closed'
-  | 'model_not_eligible';
+  | 'model_not_eligible'
+  // offline-coupon campaigns:
+  | 'not_eligible'
+  | 'not_open'
+  | 'coupons_exhausted';
 
 /** POST /contest/entries request body. */
 export interface ContestEntryRequest {
@@ -22,6 +26,7 @@ export interface ContestEntryRequest {
   termsAcceptedAt?: string;
   campaignId: string;
   storeId?: string; // optional outlet identifier from ?store= (Open Question 7)
+  invoiceNumber?: string; // required by offline-coupon campaigns
 }
 
 /** POST /contest/entries response body. */
@@ -32,6 +37,9 @@ export interface ContestEntryResponse {
   referenceId?: string;
   claimUrl?: string;
   message?: string;
+  rewardMode?: 'offline_coupon';
+  storeName?: string;
+  couponExpiresAt?: string;
 }
 
 export type ClaimStatus = 'pending' | 'link_ready' | 'processing' | 'paid' | 'failed' | 'expired';
@@ -43,6 +51,38 @@ export interface ClaimStatusResponse {
   expiresAt?: string;
   canRequestNewLink: boolean;
   message?: string;
+  rewardMode?: undefined;
+}
+
+export type CouponStatus = 'active' | 'redeemed' | 'expired';
+
+/** GET /contest/claims/:token for an offline-coupon win (and POST .../redeem). */
+export interface CouponResponse {
+  rewardMode: 'offline_coupon';
+  status: CouponStatus;
+  alreadyRedeemed?: boolean;
+  coupon: {
+    code: string;
+    amount: number;
+    model: 'Y11' | 'Y21';
+    maskedImei: string;
+    storeId: string;
+    storeCode: string;
+    storeName: string;
+    issuedAt: string;
+    expiresAt: string;
+    expiresAtIst: string;
+    redeemedAt: string | null;
+    redeemedAtIst: string | null;
+    validHours: number;
+    terms: string;
+  };
+}
+
+export type ClaimLookupResponse = ClaimStatusResponse | CouponResponse;
+
+export function isCouponResponse(r: unknown): r is CouponResponse {
+  return !!r && typeof r === 'object' && (r as CouponResponse).rewardMode === 'offline_coupon' && !!(r as CouponResponse).coupon;
 }
 
 /** Form values as the user enters them. */
@@ -54,6 +94,7 @@ export interface EntryFormValue {
   termsAccepted: boolean;
   termsVersion?: string;
   termsAcceptedAt?: string;
+  invoiceNumber?: string;
 }
 
 /**
@@ -67,6 +108,9 @@ export type EntryOutcome =
   | { kind: 'rejected'; message?: string }
   | { kind: 'campaign_closed'; message?: string }
   | { kind: 'model_not_eligible'; message?: string }
+  | { kind: 'not_eligible'; message?: string }
+  | { kind: 'not_open'; message?: string }
+  | { kind: 'coupons_exhausted'; message?: string }
   | { kind: 'rate_limited'; message?: string }
   | { kind: 'network_error'; message?: string }
   | { kind: 'server_error'; message?: string };

@@ -91,6 +91,30 @@
     </p>
   </div>
 
+  @if (couponMode) {
+    <div class="field" [class.invalid]="showError('invoiceNumber')" [class.valid]="invoice.valid">
+      <label for="f-invoiceNumber">Invoice number</label>
+      <input
+        id="f-invoiceNumber"
+        type="text"
+        formControlName="invoiceNumber"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        maxlength="40"
+        placeholder="As printed on your purchase bill"
+        [attr.aria-invalid]="showError('invoiceNumber')"
+        [attr.aria-describedby]="(showError('invoiceNumber') ? 'e-invoiceNumber ' : '') + 'h-invoiceNumber'"
+      />
+      @if (showError('invoiceNumber')) {
+        <p class="error" id="e-invoiceNumber">{{ errorFor('invoiceNumber') }}</p>
+      }
+      <p class="hint" id="h-invoiceNumber">
+        Your store is found automatically from the IMEI — you don’t need to choose it.
+      </p>
+    </div>
+  }
+
   <div class="field terms" [class.invalid]="showError('termsAccepted')">
     <label class="check">
       <input
@@ -146,6 +170,9 @@
     <section class="confirm-entry" aria-labelledby="confirm-entry-title">
       <h2 id="confirm-entry-title">Check your IMEI:</h2>
       <p class="mono formatted-imei">{{ formattedImei() }}</p>
+      @if (couponMode) {
+        <p>Invoice: <strong class="mono">{{ invoice.value.toUpperCase() }}</strong></p>
+      }
       <p>You can enter only once per device and the result is final.</p>
 
       @if (failure(); as f) {

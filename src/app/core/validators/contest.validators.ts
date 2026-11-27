@@ -37,6 +37,17 @@ export function indianMobileValidator(): ValidatorFn {
   };
 }
 
+/** Purchase invoice number: letters, digits and / - _ . space, 3–40 chars (mirrors the backend). */
+export const INVOICE_PATTERN = /^[A-Z0-9][A-Z0-9/_. -]{1,38}[A-Z0-9]$/;
+
+export function invoiceValidator(): ValidatorFn {
+  return (c: AbstractControl): ValidationErrors | null => {
+    const v = ((c.value as string) ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+    if (!v) return null;
+    return INVOICE_PATTERN.test(v) ? null : { invoice: true };
+  };
+}
+
 /** Exactly 15 digits + Luhn check digit (§3, §4). */
 export function imeiValidator(): ValidatorFn {
   return (c: AbstractControl): ValidationErrors | null => {

@@ -30,6 +30,11 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./pages/models.component').then((m) => m.ModelsComponent),
       },
       {
+        path: 'coupons',
+        title: 'V-Fest coupons',
+        loadComponent: () => import('./pages/coupons.component').then((m) => m.CouponsAdminComponent),
+      },
+      {
         path: 'audit',
         title: 'Audit log',
         loadComponent: () => import('./pages/audit.component').then((m) => m.AuditComponent),

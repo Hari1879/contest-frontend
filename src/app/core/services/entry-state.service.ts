@@ -70,6 +70,7 @@ export class EntryStateService {
       ...(form.termsAcceptedAt ? { termsAcceptedAt: form.termsAcceptedAt } : {}),
       campaignId: this.config.campaignId,
       ...(this.snapshot.storeId ? { storeId: this.snapshot.storeId } : {}),
+      ...(form.invoiceNumber?.trim() ? { invoiceNumber: form.invoiceNumber.trim().replace(/\s+/g, ' ').toUpperCase() } : {}),
     };
 
     const key = this.idempotencyKeyFor(body);

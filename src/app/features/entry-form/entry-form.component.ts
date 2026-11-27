@@ -1,7 +1,8 @@
 import { Component, DestroyRef, ElementRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { CAMPAIGN_CONFIG } from '../../core/config/campaign.config';
 import { EntryFormValue, EntryOutcome } from '../../core/models/contest.models';
 import { claimTokenFromUrl } from '../../core/utils/claim-url';
 import { AnalyticsService } from '../../core/services/analytics.service';
@@ -12,12 +13,13 @@ import {
   emailValidator,
   imeiValidator,
   indianMobileValidator,
+  invoiceValidator,
   nameValidator,
 } from '../../core/validators/contest.validators';
 import { ImeiInputDirective } from '../../shared/imei-input.directive';
 import { TermsDialogComponent } from '../../shared/terms-dialog/terms-dialog.component';
 
-type FieldName = 'name' | 'email' | 'phone' | 'imei' | 'termsAccepted';
+type FieldName = 'name' | 'email' | 'phone' | 'imei' | 'invoiceNumber' | 'termsAccepted';
 
 const MESSAGES: Record<FieldName, Record<string, string>> = {
   name: {
@@ -40,6 +42,10 @@ const MESSAGES: Record<FieldName, Record<string, string>> = {
     imeiChecksum: 'This IMEI doesn’t look right — please double-check each digit.',
     server: 'This IMEI wasn’t accepted. Please check it matches the one on your phone’s box or dial *#06#.',
   },
+  invoiceNumber: {
+    required: 'Please enter the invoice number from your purchase bill.',
+    invoice: 'Use letters, numbers and / - . only (3–40 characters), as printed on your bill.',
+  },
   termsAccepted: {
     required: 'Please accept the Terms & Conditions to continue.',
   },
@@ -58,6 +64,8 @@ export class EntryFormComponent {
   private readonly analytics = inject(AnalyticsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly network = inject(NetworkStatusService);
+  /** Offline-coupon campaigns ask for the purchase invoice; the store is looked up from the IMEI. */
+  protected readonly couponMode = inject(CAMPAIGN_CONFIG).rewardMode === 'offline_coupon';
   protected readonly state = toSignal(this.entry.state, { requireSync: true });
 
   protected readonly form = this.fb.group({
@@ -67,6 +75,9 @@ export class EntryFormComponent {
     imei: ['', [Validators.required, imeiValidator()]],
     termsAccepted: [false, Validators.requiredTrue],
   });
+
+  /** Only part of the form for offline-coupon campaigns, so the payout form is unchanged. */
+  protected readonly invoice = new FormControl('', { nonNullable: true, validators: [Validators.required, invoiceValidator()] });
 
   protected readonly termsOpen = signal(false);
   private termsVersion = '';
@@ -86,6 +97,7 @@ export class EntryFormComponent {
   private lastObservedImei = '';
 
   constructor() {
+    if (this.couponMode) (this.form as FormGroup).addControl('invoiceNumber', this.invoice);
     this.entry.clearOutcome();
     this.form.valueChanges.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => {
       this.entry.clearSubmissionAttempt();
@@ -101,15 +113,19 @@ export class EntryFormComponent {
     });
   }
 
+  private control(name: FieldName): AbstractControl {
+    return name === 'invoiceNumber' ? this.invoice : this.form.controls[name];
+  }
+
   protected showError(name: FieldName): boolean {
-    const c = this.form.controls[name];
+    const c = this.control(name);
     if (name === 'imei' && this.imeiRejected()) return true;
     return c.invalid && (c.touched || this.submitAttempted());
   }
 
   protected errorFor(name: FieldName): string {
     if (name === 'imei' && this.imeiRejected()) return this.serverMessage() || MESSAGES.imei['server'];
-    const errors = this.form.controls[name].errors;
+    const errors = this.control(name).errors;
     if (!errors) return '';
     const key = Object.keys(errors)[0];
     return MESSAGES[name][key] ?? 'Please check this field.';
@@ -201,6 +217,9 @@ export class EntryFormComponent {
       case 'duplicate':
       case 'campaign_closed':
       case 'model_not_eligible':
+      case 'not_eligible':
+      case 'not_open':
+      case 'coupons_exhausted':
         void this.router.navigateByUrl('/status');
         return;
       case 'rejected': {
@@ -232,8 +251,8 @@ export class EntryFormComponent {
   }
 
   private focusFirstInvalid(): void {
-    const order: FieldName[] = ['name', 'email', 'phone', 'imei', 'termsAccepted'];
-    const firstInvalid = order.find((n) => this.form.controls[n].invalid);
+    const order: FieldName[] = ['name', 'email', 'phone', 'imei', 'invoiceNumber', 'termsAccepted'];
+    const firstInvalid = order.find((n) => (n !== 'invoiceNumber' || this.couponMode) && this.control(n).invalid);
     if (firstInvalid) this.focus(firstInvalid);
   }
 

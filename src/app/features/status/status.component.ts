@@ -24,6 +24,17 @@ import { EntryStateService } from '../../core/services/entry-state.service';
         @case ('campaign_closed') {
           <h1>The contest isn't running right now.</h1>
         }
+        @case ('not_eligible') {
+          <h1>{{ outcome()?.message || "This IMEI isn't eligible for this contest. Please check the number or contact the store." }}</h1>
+        }
+        @case ('not_open') {
+          <h1>The contest is not open yet.</h1>
+          <p>Please try again later.</p>
+        }
+        @case ('coupons_exhausted') {
+          <h1>Sorry, all coupons have been taken.</h1>
+          <p>Thank you for participating.</p>
+        }
       }
       <div class="actions">
         <a class="btn btn-ghost" routerLink="/">Back to home</a>
