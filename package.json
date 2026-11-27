@@ -5,7 +5,9 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
-    "postbuild": "node scripts/ngsw-exclude-admin.mjs",
+    "postbuild": "node scripts/ngsw-exclude-admin.mjs && node scripts/check-prod-build.mjs",
+    "check:prod-build": "node scripts/check-prod-build.mjs",
+    "build:vfest-test": "ng build --configuration production,vfest-test && node scripts/ngsw-exclude-admin.mjs dist/contest-pwa-vfest-test/browser",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },

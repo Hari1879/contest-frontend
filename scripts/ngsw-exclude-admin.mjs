@@ -2,7 +2,8 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const dir = join('dist', 'contest-pwa', 'browser');
+// Optional argument: another build's browser folder (e.g. the V-Fest test build).
+const dir = process.argv[2] ?? join('dist', 'contest-pwa', 'browser');
 const ADMIN_MARKER = 'Admin dashboard'; // route title that only exists in admin.routes
 const ngswPath = join(dir, 'ngsw.json');
 if (!existsSync(ngswPath)) process.exit(0);

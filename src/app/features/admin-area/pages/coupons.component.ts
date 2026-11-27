@@ -2,7 +2,7 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { catchError, EMPTY, Subject, switchMap, tap, timer } from 'rxjs';
-import { OFFLINE_COUPON_CAMPAIGNS } from '../../../core/config/campaign.config';
+import { ADMIN_COUPON_CAMPAIGN } from '../../../core/config/campaign.config';
 import { AdminApiService } from '../data/admin-api.service';
 import {
   CouponDashboard, CouponEntryPage, CouponEntryQuery, CouponStoreRow, REJECT_REASON_LABELS,
@@ -11,7 +11,7 @@ import { formatInr } from '../data/reward-plan.calc';
 import { ToastService } from '../data/toast.service';
 
 const REFRESH_MS = 30_000;
-const DEFAULT_CAMPAIGN = OFFLINE_COUPON_CAMPAIGNS[0] ?? 'VFEST-SOUTH-CHENNAI-2026';
+const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
 
 /**
  * V-Fest offline-coupon admin: live dashboard (entries, winners, non-winners, coupons redeemed / not redeemed /
