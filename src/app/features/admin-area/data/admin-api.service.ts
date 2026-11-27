@@ -13,6 +13,7 @@ import {
   RewardPlan,
   ValidationResult,
 } from './reward-plan.models';
+import { AdminsOverview, InviteResult, SetupInfo } from './admin-users.models';
 import { CouponDashboard, CouponDayReport, CouponEntryPage, CouponEntryQuery, CouponTrends, TrendPeriod } from './coupons-admin.models';
 
 export interface AuditQuery {
@@ -188,6 +189,41 @@ export class AdminApiService {
       if (v !== '' && v !== null && v !== undefined) params = params.set(k, String(v));
     }
     return params;
+  }
+
+  // ---- Admin users & invites (every change carries a fresh authenticator code: step-up) ----------
+
+  getAdmins(): Observable<AdminsOverview> {
+    return this.http.get<AdminsOverview>(`${this.base}/admins`, { withCredentials: true });
+  }
+
+  inviteAdmin(email: string, code: string): Observable<InviteResult> {
+    return this.http.post<InviteResult>(`${this.base}/admins/invites`, { email, code }, { withCredentials: true });
+  }
+
+  revokeInvite(id: string, code: string): Observable<unknown> {
+    return this.http.post(`${this.base}/admins/invites/${encodeURIComponent(id)}/revoke`, { code }, { withCredentials: true });
+  }
+
+  resendInvite(id: string, code: string): Observable<InviteResult> {
+    return this.http.post<InviteResult>(`${this.base}/admins/invites/${encodeURIComponent(id)}/resend`, { code }, { withCredentials: true });
+  }
+
+  disableAdmin(id: string, code: string): Observable<unknown> {
+    return this.http.post(`${this.base}/admins/${encodeURIComponent(id)}/disable`, { code }, { withCredentials: true });
+  }
+
+  setAdminRole(id: string, role: 'admin' | 'approver', code: string): Observable<unknown> {
+    return this.http.post(`${this.base}/admins/${encodeURIComponent(id)}/role`, { role, code }, { withCredentials: true });
+  }
+
+  /** Public setup page (token from the URL fragment, sent in the body). */
+  openSetup(token: string): Observable<SetupInfo> {
+    return this.http.post<SetupInfo>(`${this.base}/setup/open`, { token });
+  }
+
+  completeSetup(token: string, code: string, password: string): Observable<{ email: string; role: string; loginPath: string }> {
+    return this.http.post<{ email: string; role: string; loginPath: string }>(`${this.base}/setup/complete`, { token, code, password });
   }
 
   getAudit(q: AuditQuery): Observable<AuditEntry[]> {

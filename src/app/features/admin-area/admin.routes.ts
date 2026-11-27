@@ -8,6 +8,12 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () => import('./pages/login.component').then((m) => m.AdminLoginComponent),
   },
   {
+    // Public: opened from the emailed invite link (/admin/setup#<token>). No session needed.
+    path: 'setup',
+    title: 'Set up admin account',
+    loadComponent: () => import('./pages/setup.component').then((m) => m.AdminSetupComponent),
+  },
+  {
     path: '',
     canActivate: [adminAuthGuard],
     loadComponent: () => import('./shell/admin-shell.component').then((m) => m.AdminShellComponent),
@@ -42,6 +48,11 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./pages/models.component').then((m) => m.ModelsComponent),
       },
       { path: 'coupons', pathMatch: 'full', redirectTo: '' },
+      {
+        path: 'admins',
+        title: 'Admins',
+        loadComponent: () => import('./pages/admins.component').then((m) => m.AdminsComponent),
+      },
       {
         path: 'audit',
         title: 'Audit log',

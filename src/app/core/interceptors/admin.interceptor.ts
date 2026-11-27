@@ -30,10 +30,15 @@ export const adminInterceptor: HttpInterceptorFn = (req, next) => {
     ...(csrf ? { setHeaders: { [CSRF_HEADER]: csrf } } : {}),
   });
   const isLogin = req.url === `${base}auth/login`;
+  // The invite setup page (public) and the admin-management page show their own errors (e.g. a wrong authenticator
+  // code is a 422, a duplicate invite a 409). Only a real session expiry (401) on admin management is handled centrally.
+  const isSetup = req.url.startsWith(`${base}setup/`);
+  const isAdmins = req.url.startsWith(`${base}admins`);
 
   return next(request).pipe(
     catchError((error: unknown) => {
       if (!(error instanceof HttpErrorResponse)) return throwError(() => error);
+      if (isSetup || (isAdmins && error.status !== 401)) return throwError(() => error);
       const emit = (e: Parameters<typeof events.events.next>[0]): void => events.events.next(e);
       switch (error.status) {
         case 401:
@@ -43,6 +48,11 @@ export const adminInterceptor: HttpInterceptorFn = (req, next) => {
           emit({ kind: 'error', message: messageOf(error, 'You do not have permission to do that.') });
           break;
         case 409:
+          // The "this draft was changed" dialog belongs to the reward plan only.
+          if (!req.url.startsWith(`${base}reward-plan`)) {
+            emit({ kind: 'error', message: messageOf(error, 'This could not be done right now.') });
+            break;
+          }
           emit({
             kind: 'conflict',
             message: messageOf(error, 'Someone else changed this draft.'),
