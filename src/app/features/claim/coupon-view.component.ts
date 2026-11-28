@@ -4,6 +4,10 @@ import { CouponResponse, CouponStatus, isCouponResponse } from '../../core/model
 import { ContestApiService } from '../../core/services/contest-api.service';
 import { InrPipe } from '../../shared/inr.pipe';
 
+const CONFETTI_COLORS = ['#f4b41a', '#ffe08a', '#087f8c', '#1e7d45', '#e85d75', '#257de0', '#ffffff'];
+/** A coupon issued within this window counts as "just won" and gets the celebration. */
+const CELEBRATE_WITHIN_MS = 3 * 60_000;
+
 /**
  * Offline accessory coupon (V-Fest store pilot). The customer redeems it themselves at the store counter:
  * "Redeem at store" -> confirmation -> server marks it REDEEMED (idempotent) -> full-screen REDEEMED for staff.
@@ -27,7 +31,17 @@ import { InrPipe } from '../../shared/inr.pipe';
         <p class="staff">Store staff: the clock above must be ticking. A screenshot or a stopped screen is not valid.</p>
       </section>
     } @else {
-      <section class="coupon card" aria-labelledby="coupon-title">
+      @if (celebrating()) {
+        <div class="confetti" aria-hidden="true">
+          @for (p of pieces; track $index) {
+            <i [style.left.%]="p.left" [style.background]="p.color" [style.width.px]="p.size" [style.height.px]="p.size * p.ratio"
+               [style.animation-delay.ms]="p.delay" [style.animation-duration.ms]="p.duration" [style.--drift]="p.drift + 'px'"
+               [style.--spin]="p.spin + 'deg'" [class.round]="p.round"></i>
+          }
+        </div>
+      }
+      <section class="coupon card" [class.just-won]="celebrating()" aria-labelledby="coupon-title">
+        @if (celebrating()) { <p class="congrats" role="status">🎉 Congratulations, {{ c.amount | inr }} coupon won! 🎉</p> }
         <p class="badge" [class.active]="status() === 'active'" [class.expired]="status() === 'expired'">
           {{ status() === 'active' ? 'ACTIVE' : 'EXPIRED' }}
         </p>
@@ -85,6 +99,26 @@ import { InrPipe } from '../../shared/inr.pipe';
     .confirm h2 { font-size: 18px; margin: 0 0 6px; }
     .actions { display: flex; gap: 8px; } .actions .btn { flex: 1; }
     .expired-note { color: #6b7280; font-weight: 600; }
+    /* Win celebration: confetti burst (CSS only), a pop on the amount, a glowing card. */
+    .confetti { position: fixed; inset: 0; z-index: 900; pointer-events: none; overflow: hidden; }
+    .confetti i { position: absolute; top: -16px; display: block; border-radius: 2px; opacity: 0;
+      animation-name: confetti-fall; animation-timing-function: cubic-bezier(.25,.6,.45,1); animation-fill-mode: forwards; }
+    .confetti i.round { border-radius: 50%; }
+    @keyframes confetti-fall {
+      0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg); }
+      85% { opacity: 1; }
+      100% { opacity: 0; transform: translate3d(var(--drift), 105vh, 0) rotate(var(--spin)); }
+    }
+    .congrats { margin: 0 0 6px; font-weight: 800; color: #0b6b3a; font-size: 17px; animation: congrats-in .5s ease-out both; }
+    @keyframes congrats-in { from { opacity: 0; transform: translateY(-8px) scale(.95); } to { opacity: 1; transform: none; } }
+    .just-won { animation: card-glow 2.4s ease-out 1; }
+    @keyframes card-glow { 0% { box-shadow: 0 0 0 0 rgb(244 180 26 / 70%); } 40% { box-shadow: 0 0 0 14px rgb(244 180 26 / 0%); } 100% { box-shadow: var(--shadow); } }
+    .just-won .amount { animation: amount-pop .9s cubic-bezier(.2,1.6,.4,1) .15s both; color: #0b6b3a; }
+    @keyframes amount-pop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1); } }
+    @media (prefers-reduced-motion: reduce) {
+      .confetti { display: none; }
+      .just-won, .just-won .amount, .congrats { animation: none; }
+    }
     .redeemed { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 6px; padding: 24px 16px; text-align: center; background: #0b6b3a; color: #fff; overflow-y: auto; }
     .redeemed h1 { font-size: 48px; letter-spacing: .1em; margin: 0; color: #fff; }
@@ -117,6 +151,19 @@ export class CouponViewComponent implements OnInit {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   private readonly now = signal(Date.now());
+  /** True for a few seconds right after a fresh win (see ngOnInit). */
+  protected readonly celebrating = signal(false);
+  protected readonly pieces = Array.from({ length: 80 }, () => ({
+    left: Math.random() * 100,
+    color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+    size: 6 + Math.random() * 6,
+    ratio: 0.5 + Math.random() * 1.2,
+    round: Math.random() < 0.25,
+    delay: Math.random() * 700,
+    duration: 2200 + Math.random() * 1600,
+    drift: (Math.random() - 0.5) * 260,
+    spin: (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 720),
+  }));
 
   /** Live IST clock with seconds on the REDEEMED screen: a screenshot freezes it, a live screen keeps ticking. */
   protected readonly clock = computed(() => new Intl.DateTimeFormat('en-IN', {
@@ -139,8 +186,31 @@ export class CouponViewComponent implements OnInit {
 
   ngOnInit(): void {
     this.data.set(this.initial());
+    this.maybeCelebrate();
     const timer = setInterval(() => this.now.set(Date.now()), 1_000);
     this.destroyRef.onDestroy(() => clearInterval(timer));
+  }
+
+  /**
+   * Celebrate only a FRESH win: the coupon is active, was issued in the last few minutes and has not been celebrated on
+   * this device yet (so reopening the link later, or reloading, does not replay it).
+   */
+  private maybeCelebrate(): void {
+    const d = this.data();
+    if (!d || d.status !== 'active') return;
+    const issued = Date.parse(d.coupon.issuedAt);
+    if (!Number.isFinite(issued) || Date.now() - issued > CELEBRATE_WITHIN_MS) return;
+    const key = `vfest.celebrated.${d.coupon.code}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch {
+      /* storage blocked: still celebrate once for this page view */
+    }
+    this.celebrating.set(true);
+    try { navigator.vibrate?.([120, 60, 120]); } catch { /* not supported */ }
+    const t = setTimeout(() => this.celebrating.set(false), 4_500);
+    this.destroyRef.onDestroy(() => clearTimeout(t));
   }
 
   protected startRedeem(): void {

@@ -120,11 +120,11 @@ export class EntryStateService {
   }
 
   /** Skill step: send the answers; afterwards the flow continues exactly as after a normal submission. */
-  submitQuiz(answers: Record<string, string>): Observable<EntryOutcome> {
+  submitQuiz(answers: Record<string, string>, tagline: string): Observable<EntryOutcome> {
     const quiz = this.snapshot.quiz;
     if (!quiz) return of({ kind: 'quiz_expired' } as EntryOutcome);
     this.patch({ submitting: true, lastOutcome: null });
-    return this.api.submitQuizAnswers(quiz.token, answers).pipe(
+    return this.api.submitQuizAnswers(quiz.token, answers, tagline).pipe(
       tap((outcome) => {
         this.analytics.track('entry_outcome', { outcome: outcome.kind, ...(outcome.kind === 'won' ? { amount: outcome.amount } : {}) });
         if (isRevealable(outcome)) {
@@ -133,8 +133,9 @@ export class EntryStateService {
           };
           this.persist(completed);
           this.patch({ completed, lastOutcome: null, quiz: null });
-        } else if (['network_error', 'server_error', 'rate_limited'].includes(outcome.kind)) {
-          this.patch({ lastOutcome: outcome }); // keep the quiz so the same answers can be retried
+        } else if (['network_error', 'server_error', 'rate_limited', 'rejected'].includes(outcome.kind)) {
+          // Keep the quiz: retry, or (rejected = e.g. tagline too long) fix the input and send again with the same token.
+          this.patch({ lastOutcome: outcome });
         } else {
           this.patch({ lastOutcome: outcome, quiz: null });
         }

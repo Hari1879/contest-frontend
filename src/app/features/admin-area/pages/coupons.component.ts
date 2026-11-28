@@ -250,7 +250,7 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
               <thead><tr>
                 <th scope="col" class="l">Entered (IST)</th><th scope="col" class="l">Result</th><th scope="col" class="l">Name</th>
                 <th scope="col" class="l">Phone</th><th scope="col" class="l">Email</th><th scope="col" class="l">IMEI</th>
-                <th scope="col" class="l">Model</th><th scope="col" class="l">Quiz</th><th scope="col" class="l">Store</th><th scope="col">Amount</th>
+                <th scope="col" class="l">Model</th><th scope="col" class="l">Quiz</th><th scope="col" class="l">Tagline</th><th scope="col" class="l">Store</th><th scope="col">Amount</th>
                 <th scope="col" class="l">Coupon</th><th scope="col" class="l">Coupon status</th><th scope="col" class="l">Valid until / redeemed at</th>
               </tr></thead>
               <tbody>
@@ -265,6 +265,7 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
                         <span class="a-badge" [class.c-won]="q.passed" [class.c-lost]="!q.passed">{{ q.correct }}/{{ q.total }} {{ q.passed ? '✓' : '✗' }}</span>
                       } @else { — }
                     </td>
+                    <td class="l c-tag" [attr.title]="r.tagline ?? ''">{{ r.tagline ? '“' + r.tagline + '”' : '—' }}</td>
                     <td class="l">{{ r.storeName }} <small class="muted">({{ r.storeCode }})</small></td>
                     <td>{{ r.amount ? 'Rs ' + fmt(r.amount) : '—' }}</td>
                     <td class="l mono">{{ r.couponCode ?? '—' }}</td>
@@ -316,6 +317,7 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
     .c-filters { margin-bottom: 8px; }
     .c-search { min-width: 240px; flex: 1; }
     .c-sec { margin: 8px 0 -4px; font-size: 20px; }
+    .c-tag { max-width: 260px; white-space: normal !important; font-style: italic; }
     .c-cap { caption-side: top; text-align: left; padding: 4px 0 8px; font-size: 15px; }
     .c-dim { color: #b0bac3; }
     .c-total th, .c-total td { font-weight: 700; background: #f6f9f9; }

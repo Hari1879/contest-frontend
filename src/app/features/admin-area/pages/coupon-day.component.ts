@@ -67,7 +67,7 @@ const PRIZE_LABEL: Record<string, string> = { FIRST: '1st prize', SECOND: '2nd p
                 <th scope="col" class="l">Time (IST)</th><th scope="col" class="l">Name</th><th scope="col" class="l">Phone</th>
                 <th scope="col" class="l">Model</th><th scope="col" class="l">Prize</th><th scope="col">Amount</th>
                 <th scope="col" class="l">Store code</th><th scope="col" class="l">Store</th><th scope="col" class="l">IMEI</th>
-                <th scope="col" class="l">Coupon</th><th scope="col" class="l">Status</th>
+                <th scope="col" class="l">Coupon</th><th scope="col" class="l">Status</th><th scope="col" class="l">Tagline</th>
               </tr></thead>
               <tbody>
                 @for (w of x.winners; track w.referenceId) {
@@ -86,6 +86,7 @@ const PRIZE_LABEL: Record<string, string> = { FIRST: '1st prize', SECOND: '2nd p
                         @case ('expired') { <span class="a-badge c-lost">Expired</span> }
                       }
                     </td>
+                    <td class="l d-tag">{{ w.tagline ? '“' + w.tagline + '”' : '—' }}</td>
                   </tr>
                 }
               </tbody>
@@ -154,6 +155,7 @@ const PRIZE_LABEL: Record<string, string> = { FIRST: '1st prize', SECOND: '2nd p
     h3 { margin: 8px 0 0; font-size: 17px; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     .d-alert { margin: 0; }
+    .d-tag { max-width: 240px; white-space: normal !important; font-style: italic; }
     .d-reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: 520px; }
     .d-reasons li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--c-border); }
   `,

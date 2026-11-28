@@ -6,6 +6,9 @@ import { EntryOutcome } from '../../core/models/contest.models';
 import { EntryStateService } from '../../core/services/entry-state.service';
 import { claimTokenFromUrl } from '../../core/utils/claim-url';
 
+/** Terms 4.2 (c): "I love vivo because __________" (maximum 15 words). */
+const TAGLINE_MAX_WORDS = 15;
+
 /**
  * Skill step (V-Fest): after the entry form is accepted, the participant answers the product questions for their
  * phone's model. The server marks the answers; all correct -> the usual coupon result, otherwise "not qualified".
@@ -41,12 +44,28 @@ import { claimTokenFromUrl } from '../../core/utils/claim-url';
             </fieldset>
           }
 
+          <div class="tagline">
+            <label for="tagline"><strong>Complete the line</strong> <span class="muted small">(up to {{ maxWords }} words)</span></label>
+            <div class="tag-box" [class.over]="words() > maxWords">
+              <span class="prefix" aria-hidden="true">I love vivo because</span>
+              <textarea id="tagline" name="tagline" rows="2" maxlength="200" [disabled]="busy()"
+                        aria-describedby="tagline-count" placeholder="…" [value]="tagline()"
+                        (input)="tagline.set($any($event.target).value)"></textarea>
+            </div>
+            <p id="tagline-count" class="small count" [class.bad]="words() > maxWords" aria-live="polite">{{ words() }} / {{ maxWords }} words</p>
+          </div>
+
           @if (error()) { <p class="alert alert-error" role="alert">{{ error() }}</p> }
 
-          <button class="btn btn-primary" type="submit" [disabled]="!allAnswered() || busy() || secondsLeft() <= 0">
+          <button class="btn btn-primary" type="submit" [disabled]="!ready() || busy() || secondsLeft() <= 0">
             {{ busy() ? 'Checking…' : 'Submit answers' }}
           </button>
-          @if (!allAnswered()) { <p class="muted small center">{{ q.questions.length === 1 ? 'Choose an answer.' : 'Choose an answer for every question.' }}</p> }
+          @if (!ready()) {
+            <p class="muted small center">
+              @if (!allAnswered()) { {{ q.questions.length === 1 ? 'Choose an answer' : 'Choose an answer for every question' }}@if (!taglineOk()) { and complete the line }. }
+              @else { Complete the line “I love vivo because …” ({{ maxWords }} words at most). }
+            </p>
+          }
         </form>
       </section>
     } @else {
@@ -80,6 +99,16 @@ import { claimTokenFromUrl } from '../../core/utils/claim-url';
     }
     .option.selected .key { background: var(--c-primary); color: #fff; }
     .center { text-align: center; }
+    .tagline { display: grid; gap: 6px; }
+    .tagline label { font-size: 16px; }
+    .tagline label .muted { margin-left: 6px; }
+    .tag-box { border: 1.5px solid var(--c-border); border-radius: 12px; background: var(--c-surface); padding: 10px 12px; }
+    .tag-box:focus-within { border-color: var(--c-primary); outline: 3px solid var(--c-gold); outline-offset: 1px; }
+    .tag-box.over { border-color: var(--c-error); }
+    .prefix { display: block; font-weight: 700; color: var(--c-primary); margin-bottom: 2px; }
+    .tag-box textarea { width: 100%; border: 0; outline: none; resize: none; font: inherit; font-size: 17px; background: transparent; padding: 0; }
+    .count { margin: 0; text-align: right; color: var(--c-muted); }
+    .count.bad { color: var(--c-error); font-weight: 700; }
     button { width: 100%; }
     @media (max-width: 360px) { .options { grid-template-columns: 1fr; } }
   `,
@@ -93,6 +122,14 @@ export class QuizComponent implements OnInit {
   protected readonly quiz = computed(() => this.state().quiz);
   protected readonly busy = computed(() => this.state().submitting);
   protected readonly answers = signal<Record<string, string>>({});
+  protected readonly maxWords = TAGLINE_MAX_WORDS;
+  protected readonly tagline = signal('');
+  protected readonly words = computed(() => {
+    const t = this.tagline().trim();
+    return t ? t.split(/\s+/).length : 0;
+  });
+  protected readonly taglineOk = computed(() => this.words() >= 1 && this.words() <= TAGLINE_MAX_WORDS);
+  protected readonly ready = computed(() => this.allAnswered() && this.taglineOk());
   protected readonly error = signal('');
   private readonly now = signal(Date.now());
   protected readonly secondsLeft = computed(() => {
@@ -118,9 +155,9 @@ export class QuizComponent implements OnInit {
   }
 
   protected submit(): void {
-    if (!this.allAnswered() || this.busy()) return;
+    if (!this.ready() || this.busy()) return;
     this.error.set('');
-    this.entry.submitQuiz(this.answers()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((o) => this.handle(o));
+    this.entry.submitQuiz(this.answers(), this.tagline().replace(/\s+/g, ' ').trim()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((o) => this.handle(o));
   }
 
   private handle(outcome: EntryOutcome): void {
@@ -136,6 +173,9 @@ export class QuizComponent implements OnInit {
         return;
       case 'server_error':
         this.error.set('Something went wrong on our side. Please tap Submit answers again.');
+        return;
+      case 'rejected':
+        this.error.set(outcome.message || 'Please check your answer and the line “I love vivo because …”.');
         return;
       case 'rate_limited':
         this.error.set(outcome.message || 'Too many attempts. Please wait a moment and try again.');

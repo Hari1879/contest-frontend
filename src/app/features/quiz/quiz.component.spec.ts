@@ -30,6 +30,11 @@ describe('QuizComponent', () => {
     input.dispatchEvent(new Event('change'));
   };
   const submitBtn = () => el().querySelector('button[type=submit]') as HTMLButtonElement;
+  const typeTagline = (text: string) => {
+    const t = el().querySelector('#tagline') as HTMLTextAreaElement;
+    t.value = text;
+    t.dispatchEvent(new Event('input'));
+  };
 
   const setup = async (withQuiz = true, outcome: EntryOutcome = { kind: 'not_won' }) => {
     state = new BehaviorSubject<EntryState>({ submitting: false, lastOutcome: null, completed: null, storeId: null, quiz: withQuiz ? quiz : null });
@@ -56,15 +61,23 @@ describe('QuizComponent', () => {
     pick('y11-battery', 'C');
     expect(submitBtn().disabled).toBe(true);
     pick('y11-refresh', 'B');
+    expect(submitBtn().disabled).toBe(true); // the tagline is still empty
+    expect(el().textContent).toContain('I love vivo because');
+    typeTagline(Array.from({ length: 16 }, (_, i) => `w${i}`).join(' '));
+    expect(el().textContent).toContain('16 / 15 words');
+    expect(submitBtn().disabled).toBe(true);
+    typeTagline('  its   camera is amazing ');
+    expect(el().textContent).toContain('4 / 15 words');
     expect(submitBtn().disabled).toBe(false);
     submitBtn().click();
-    expect(submitQuiz).toHaveBeenCalledWith({ 'y11-battery': 'C', 'y11-refresh': 'B' });
+    expect(submitQuiz).toHaveBeenCalledWith({ 'y11-battery': 'C', 'y11-refresh': 'B' }, 'its camera is amazing');
   });
 
   it('a win opens the coupon (claim) page', async () => {
     await setup(true, { kind: 'won', amount: 750, claimUrl: `${location.origin}/claim/abcDEF123_-xyz` });
     pick('y11-battery', 'C');
     pick('y11-refresh', 'B');
+    typeTagline('it lasts all day');
     submitBtn().click();
     expect(router.navigate).toHaveBeenCalledWith(['/claim', 'abcDEF123_-xyz'], { replaceUrl: true });
   });
@@ -73,6 +86,7 @@ describe('QuizComponent', () => {
     await setup(true, { kind: 'quiz_failed' });
     pick('y11-battery', 'A');
     pick('y11-refresh', 'B');
+    typeTagline('it lasts all day');
     submitBtn().click();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/status', { replaceUrl: true });
 
@@ -98,8 +112,19 @@ describe('QuizComponent', () => {
     expect(t).toContain('Answer correctly to qualify');
     expect(t).not.toContain('1.');
     pick('y11-refresh', 'B');
+    typeTagline('smooth display');
     submitBtn().click();
-    expect(submitQuiz).toHaveBeenCalledWith({ 'y11-refresh': 'B' });
+    expect(submitQuiz).toHaveBeenCalledWith({ 'y11-refresh': 'B' }, 'smooth display');
+  });
+
+  it('a refused tagline stays on the page with the server message', async () => {
+    await setup(true, { kind: 'rejected', message: 'Please keep it to 15 words or fewer (you wrote 16).' });
+    pick('y11-battery', 'C');
+    pick('y11-refresh', 'B');
+    typeTagline('fine');
+    submitBtn().click();
+    expect(el().textContent).toContain('15 words or fewer');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('without an active quiz it explains the time ran out', async () => {

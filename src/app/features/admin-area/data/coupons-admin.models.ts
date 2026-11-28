@@ -128,6 +128,8 @@ export interface CouponEntryRow {
   tier?: string | null;
   /** Skill step result; null when the entry had no quiz. */
   quiz?: { passed: boolean; correct: number; total: number } | null;
+  /** "I love vivo because …" */
+  tagline?: string | null;
   couponCode: string | null;
   couponStatus: 'active' | 'redeemed' | 'expired' | null;
   expiresAtIst: string | null;

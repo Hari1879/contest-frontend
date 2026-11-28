@@ -106,9 +106,9 @@ export class ContestApiService {
   }
 
   /** Skill step: send the answers for a quiz token (POST /contest/entries/quiz). */
-  submitQuizAnswers(token: string, answers: Record<string, string>): Observable<EntryOutcome> {
+  submitQuizAnswers(token: string, answers: Record<string, string>, tagline: string): Observable<EntryOutcome> {
     return this.http
-      .post<ContestEntryResponse>(`${this.apiBaseUrl}/contest/entries/quiz`, { token, answers }, {
+      .post<ContestEntryResponse>(`${this.apiBaseUrl}/contest/entries/quiz`, { token, answers, tagline }, {
         headers: { ...(this.config.appKey ? { 'x-app-key': this.config.appKey } : {}) },
       })
       .pipe(
