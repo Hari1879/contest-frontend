@@ -3,13 +3,16 @@
   <div class="tnc-dialog" role="dialog" aria-modal="true" aria-labelledby="tnc-title">
     <header class="tnc-header">
       <div>
-        <p class="tnc-eyebrow">Vivo Week Contest</p>
+        <p class="tnc-eyebrow">{{ vfest ? 'V-Fest – Skill &amp; Win Contest' : 'Vivo Week Contest' }}</p>
         <h2 id="tnc-title">Terms &amp; Conditions</h2>
       </div>
       <button type="button" class="tnc-close" (click)="close()" aria-label="Close">&times;</button>
     </header>
 
     <div class="tnc-body" #body (scroll)="checkScroll()" tabindex="0">
+      @if (vfest) {
+      <app-vfest-terms />
+      } @else {
       <p><em>Applicable exclusively to the state of Tamil Nadu</em></p>
       <h3>1. Introduction &amp; Acceptance</h3>
       <p>These Terms &amp; Conditions ("Terms") govern participation in the
@@ -314,6 +317,7 @@
       including eligibility, entries, verification, and winner selection,
       shall be final and binding, subject to applicable law.</p></li>
       </ul>
+      }
       <p class="tnc-end">— End of Terms &amp; Conditions —</p>
     </div>
 

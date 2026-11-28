@@ -13,6 +13,8 @@ export interface CouponDashboard {
   };
   slots: {
     planned: number; won: number; unclaimed: number; availableNow: number; upcoming: number;
+    /** No carry-forward: coupons of an earlier day that nobody won. */
+    lapsed?: number;
     tiers: { model: string; tierNo: number; tier: string; amount: number; planned: number; won: number; unclaimed: number; availableNow: number; upcoming: number }[];
   };
   models: {
@@ -33,7 +35,8 @@ export interface ModelPrizePlan {
   planned: number;
   won: number;
   value: number;
-  tiers: { tierNo: number; tier: string; amount: number; planned: number; won: number; unclaimed: number; value: number; days: PrizeDayCount[] }[];
+  lapsed?: number;
+  tiers: { tierNo: number; tier: string; amount: number; planned: number; won: number; unclaimed: number; lapsed?: number; value: number; days: PrizeDayCount[] }[];
   dayTotals: PrizeDayCount[];
 }
 
@@ -121,6 +124,8 @@ export interface CouponEntryRow {
   amount: number | null;
   /** FIRST / SECOND / THIRD prize of the model (winners only). */
   tier?: string | null;
+  /** Skill step result; null when the entry had no quiz. */
+  quiz?: { passed: boolean; correct: number; total: number } | null;
   couponCode: string | null;
   couponStatus: 'active' | 'redeemed' | 'expired' | null;
   expiresAtIst: string | null;

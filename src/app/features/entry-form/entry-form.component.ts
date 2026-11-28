@@ -213,7 +213,14 @@ export class EntryFormComponent {
         void this.router.navigate(['/claim', token], { replaceUrl: true });
         return;
       }
+      case 'quiz':
+        // Form accepted: answer the product questions for this phone model next.
+        this.form.reset();
+        void this.router.navigateByUrl('/quiz', { replaceUrl: true });
+        return;
       case 'not_won':
+      case 'quiz_failed':
+      case 'quiz_expired':
       case 'duplicate':
       case 'campaign_closed':
       case 'model_not_eligible':

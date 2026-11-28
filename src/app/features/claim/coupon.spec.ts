@@ -129,7 +129,7 @@ describe('Entry form in an offline-coupon campaign', () => {
 
   const setup = async (rewardMode: CampaignConfig['rewardMode']) => {
     submit = vi.fn(() => of({ kind: 'coupons_exhausted' }));
-    const state = new BehaviorSubject<EntryState>({ submitting: false, lastOutcome: null, completed: null, storeId: null });
+    const state = new BehaviorSubject<EntryState>({ submitting: false, lastOutcome: null, completed: null, storeId: null, quiz: null });
     await TestBed.configureTestingModule({
       imports: [EntryFormComponent],
       providers: [

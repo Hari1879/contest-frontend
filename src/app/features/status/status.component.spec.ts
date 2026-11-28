@@ -16,7 +16,7 @@ describe('StatusComponent', () => {
       submitting: false,
       lastOutcome: null,
       completed: null,
-      storeId: null,
+      storeId: null, quiz: null,
     });
     TestBed.configureTestingModule({
       imports: [StatusComponent],

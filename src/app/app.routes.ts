@@ -3,6 +3,7 @@ import {
   confirmationGuard,
   adminGuard,
   entryGuard,
+  quizGuard,
   scratchGuard,
   statusGuard,
 } from './core/guards/flow.guards';
@@ -16,6 +17,12 @@ export const routes: Routes = [
     title: 'Enter the contest',
     loadComponent: () =>
       import('./features/entry-form/entry-form.component').then((m) => m.EntryFormComponent),
+  },
+  {
+    path: 'quiz',
+    canActivate: [quizGuard],
+    title: 'Answer the questions',
+    loadComponent: () => import('./features/quiz/quiz.component').then((m) => m.QuizComponent),
   },
   {
     path: 'scratch',

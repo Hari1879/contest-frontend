@@ -20,7 +20,7 @@ describe('ScratchPageComponent', () => {
       submitting: false,
       lastOutcome: null,
       completed: null,
-      storeId: null,
+      storeId: null, quiz: null,
     });
     markRevealed = vi.fn();
     getClaim = vi.fn().mockReturnValue(of({

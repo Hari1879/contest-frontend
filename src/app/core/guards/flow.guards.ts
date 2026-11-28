@@ -25,8 +25,18 @@ export const confirmationGuard: CanActivateFn = () => {
 /** Business outcome screens are only available after a completed response. */
 export const statusGuard: CanActivateFn = () => {
   const { lastOutcome } = inject(EntryStateService).snapshot;
-  const ok = ['not_won', 'duplicate', 'campaign_closed', 'model_not_eligible'].includes(lastOutcome?.kind ?? '');
+  const ok = [
+    'not_won', 'duplicate', 'campaign_closed', 'model_not_eligible',
+    // offline-coupon campaigns (these were missing, so those people were sent home without an explanation):
+    'not_eligible', 'not_open', 'coupons_exhausted', 'quiz_failed', 'quiz_expired',
+  ].includes(lastOutcome?.kind ?? '');
   return ok || inject(Router).parseUrl('/');
+};
+
+/** The questions screen only while a skill step is in progress. */
+export const quizGuard: CanActivateFn = () => {
+  const { quiz } = inject(EntryStateService).snapshot;
+  return quiz ? true : inject(Router).parseUrl('/enter');
 };
 
 /** If a result is pending, send the user back to it instead of a fresh form. */

@@ -105,6 +105,19 @@ export class ContestApiService {
       );
   }
 
+  /** Skill step: send the answers for a quiz token (POST /contest/entries/quiz). */
+  submitQuizAnswers(token: string, answers: Record<string, string>): Observable<EntryOutcome> {
+    return this.http
+      .post<ContestEntryResponse>(`${this.apiBaseUrl}/contest/entries/quiz`, { token, answers }, {
+        headers: { ...(this.config.appKey ? { 'x-app-key': this.config.appKey } : {}) },
+      })
+      .pipe(
+        timeout(this.config.requestTimeoutMs),
+        map((res) => this.mapResponse(res)),
+        catchError((err: unknown) => of(this.mapError(err))),
+      );
+  }
+
   private mapResponse(res: ContestEntryResponse | null): EntryOutcome {
     if (!res || typeof res !== 'object') return { kind: 'server_error' };
     const message = res.message || undefined;
@@ -123,6 +136,14 @@ export class ContestApiService {
       }
       case 'not_won':
         return { kind: 'not_won', referenceId: res.referenceId ?? '—', message };
+      case 'quiz':
+        return res.quiz?.token && res.quiz.questions?.length
+          ? { kind: 'quiz', quiz: res.quiz, storeName: res.storeName, message }
+          : { kind: 'server_error' };
+      case 'quiz_failed':
+        return { kind: 'quiz_failed', referenceId: res.referenceId ?? '—', message };
+      case 'quiz_expired':
+        return { kind: 'quiz_expired', message };
       case 'duplicate':
       case 'rejected':
       case 'campaign_closed':

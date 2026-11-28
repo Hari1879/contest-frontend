@@ -35,6 +35,14 @@ import { EntryStateService } from '../../core/services/entry-state.service';
           <h1>Sorry, all coupons have been taken.</h1>
           <p>Thank you for participating.</p>
         }
+        @case ('quiz_failed') {
+          <h1>Sorry, that answer was not correct.</h1>
+          <p>This entry does not qualify for a coupon. Your entry is final. Thank you for participating.</p>
+        }
+        @case ('quiz_expired') {
+          <h1>Your answer time ran out.</h1>
+          <p>Please submit your entry again.</p>
+        }
       }
       <div class="actions">
         <a class="btn btn-ghost" routerLink="/">Back to home</a>

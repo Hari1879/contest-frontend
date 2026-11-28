@@ -13,12 +13,15 @@ import {
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
-import { TERMS_VERSION } from '../../core/config/terms';
+import { CAMPAIGN_CONFIG } from '../../core/config/campaign.config';
+import { TERMS_VERSION, termsVersionFor } from '../../core/config/terms';
+import { VfestTermsComponent } from './vfest-terms.component';
 
 export { TERMS_VERSION };
 
 @Component({
   selector: 'app-terms-dialog',
+  imports: [VfestTermsComponent],
   templateUrl: './terms-dialog.component.html',
   styleUrl: './terms-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +37,9 @@ export class TermsDialogComponent implements OnChanges, OnDestroy {
   protected agreed = false;
 
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly rewardMode = inject(CAMPAIGN_CONFIG).rewardMode;
+  /** Offline-coupon (V-Fest) campaigns show the V-Fest – Skill & Win terms; payout campaigns keep the original terms. */
+  protected readonly vfest = this.rewardMode === 'offline_coupon';
   private previousOverflow = '';
   private locked = false;
   private checkTimer: ReturnType<typeof setTimeout> | undefined;
@@ -82,7 +88,7 @@ export class TermsDialogComponent implements OnChanges, OnDestroy {
   protected accept(): void {
     if (!this.reachedEnd || !this.agreed) return;
     this.unlockScroll();
-    this.accepted.emit(TERMS_VERSION);
+    this.accepted.emit(termsVersionFor(this.rewardMode));
   }
 
   protected close(): void {

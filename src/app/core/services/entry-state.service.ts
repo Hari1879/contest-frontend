@@ -1,10 +1,11 @@
 import { inject, Injectable } from '@angular/core';
-import { BehaviorSubject, finalize, Observable, tap } from 'rxjs';
+import { BehaviorSubject, finalize, Observable, of, tap } from 'rxjs';
 import { CAMPAIGN_CONFIG } from '../config/campaign.config';
-import { TERMS_VERSION } from '../config/terms';
+import { termsVersionFor } from '../config/terms';
 import {
   CompletedEntry,
   ContestEntryRequest,
+  QuizChallenge,
   EntryFormValue,
   EntryOutcome,
   isRevealable,
@@ -20,6 +21,8 @@ export interface EntryState {
   /** Successful submission awaiting / after reveal. */
   completed: CompletedEntry | null;
   storeId: string | null;
+  /** Skill step in progress: the questions to answer (in memory only, never persisted). */
+  quiz: (QuizChallenge & { storeName?: string; firstName: string; maskedImei: string }) | null;
 }
 
 const STORAGE_KEY = 'contest.completedEntry';
@@ -42,6 +45,7 @@ export class EntryStateService {
     lastOutcome: null,
     completed: this.restore(),
     storeId: null,
+    quiz: null,
   });
 
   readonly state: Observable<EntryState> = this.state$.asObservable();
@@ -66,7 +70,7 @@ export class EntryStateService {
       phone: digitsOnly(form.phone),
       imei: digitsOnly(form.imei),
       termsAccepted: true,
-      termsVersion: form.termsVersion || TERMS_VERSION,
+      termsVersion: form.termsVersion || termsVersionFor(this.config.rewardMode),
       ...(form.termsAcceptedAt ? { termsAcceptedAt: form.termsAcceptedAt } : {}),
       campaignId: this.config.campaignId,
       ...(this.snapshot.storeId ? { storeId: this.snapshot.storeId } : {}),
@@ -79,6 +83,15 @@ export class EntryStateService {
 
     return this.api.submitEntry(body, key).pipe(
       tap((outcome) => {
+        if (outcome.kind === 'quiz') {
+          // The form was accepted; the entry is finished on the questions screen.
+          this.idempotency = null;
+          this.patch({
+            quiz: { ...outcome.quiz, storeName: outcome.storeName, firstName: body.name.split(' ')[0], maskedImei: maskImei(body.imei) },
+            lastOutcome: null,
+          });
+          return;
+        }
         this.analytics.track('entry_outcome', {
           outcome: outcome.kind,
           ...(outcome.kind === 'won' ? { amount: outcome.amount } : {}),
@@ -100,6 +113,30 @@ export class EntryStateService {
             this.idempotency = null;
           }
           this.patch({ lastOutcome: outcome });
+        }
+      }),
+      finalize(() => this.patch({ submitting: false })),
+    );
+  }
+
+  /** Skill step: send the answers; afterwards the flow continues exactly as after a normal submission. */
+  submitQuiz(answers: Record<string, string>): Observable<EntryOutcome> {
+    const quiz = this.snapshot.quiz;
+    if (!quiz) return of({ kind: 'quiz_expired' } as EntryOutcome);
+    this.patch({ submitting: true, lastOutcome: null });
+    return this.api.submitQuizAnswers(quiz.token, answers).pipe(
+      tap((outcome) => {
+        this.analytics.track('entry_outcome', { outcome: outcome.kind, ...(outcome.kind === 'won' ? { amount: outcome.amount } : {}) });
+        if (isRevealable(outcome)) {
+          const completed: CompletedEntry = {
+            outcome, maskedImei: quiz.maskedImei, firstName: quiz.firstName, revealed: false, submittedAt: new Date().toISOString(),
+          };
+          this.persist(completed);
+          this.patch({ completed, lastOutcome: null, quiz: null });
+        } else if (['network_error', 'server_error', 'rate_limited'].includes(outcome.kind)) {
+          this.patch({ lastOutcome: outcome }); // keep the quiz so the same answers can be retried
+        } else {
+          this.patch({ lastOutcome: outcome, quiz: null });
         }
       }),
       finalize(() => this.patch({ submitting: false })),
@@ -134,7 +171,7 @@ export class EntryStateService {
     } catch {
       /* storage unavailable */
     }
-    this.patch({ completed: null, lastOutcome: null, submitting: false });
+    this.patch({ completed: null, lastOutcome: null, submitting: false, quiz: null });
   }
 
   private idempotencyKeyFor(body: ContestEntryRequest): string {

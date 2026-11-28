@@ -67,7 +67,7 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
           <div class="c-tile c-good"><span>Coupons redeemed (claimed at store)</span><strong>{{ x.coupons.redeemed }}</strong><small>Rs {{ fmt(x.coupons.redeemedValue) }}</small></div>
           <div class="c-tile c-warn"><span>Won, not redeemed yet</span><strong>{{ x.coupons.active }}</strong><small>Rs {{ fmt(x.coupons.activeValue) }} · valid &lt; 24h</small></div>
           <div class="c-tile c-muted"><span>Expired, never redeemed</span><strong>{{ x.coupons.expired }}</strong><small>Rs {{ fmt(x.coupons.expiredValue) }}</small></div>
-          <div class="c-tile"><span>Coupons still to be won</span><strong>{{ x.slots.unclaimed }} / {{ x.slots.planned }}</strong><small>{{ x.slots.availableNow }} available now · {{ x.slots.upcoming }} later</small></div>
+          <div class="c-tile"><span>Coupons still to be won</span><strong>{{ x.slots.unclaimed }} / {{ x.slots.planned }}</strong><small>{{ x.slots.availableNow }} available now · {{ x.slots.upcoming }} later · {{ x.slots.lapsed ?? 0 }} lapsed</small></div>
           <div class="c-tile"><span>Not entered (rejected attempts)</span><strong>{{ rejectedTotal() }}</strong><small>see breakdown below</small></div>
         </section>
 
@@ -104,7 +104,7 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
         @if (x.prizePlan?.length) {
           <section class="card stack" aria-labelledby="tier-h">
             <h2 id="tier-h">Prize list (Y11 and Y21)</h2>
-            <p class="small muted">Each cell = won / planned for that campaign day. Prizes not won on their day roll over to the next day.</p>
+            <p class="small muted">Each cell = won / planned for that campaign day. A coupon not won on its day lapses (no carry-forward).</p>
             @for (m of x.prizePlan; track m.model) {
               <div class="a-scroll">
                 <table class="a-table">
@@ -112,21 +112,21 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
                   <thead><tr>
                     <th scope="col" class="l">Prize</th><th scope="col">Amount</th>
                     @for (d of m.dayTotals; track d.dayNo) { <th scope="col">Day {{ d.dayNo }}</th> }
-                    <th scope="col">Total</th><th scope="col">Won</th><th scope="col">Left</th><th scope="col" class="l">Won</th>
+                    <th scope="col">Total</th><th scope="col">Won</th><th scope="col">Still to win</th><th scope="col">Lapsed</th><th scope="col" class="l">Won</th>
                   </tr></thead>
                   <tbody>
                     @for (t of m.tiers; track t.tierNo) {
                       <tr>
                         <th scope="row" class="l">{{ tierLabel(t.tierNo) }}</th><td>Rs {{ fmt(t.amount) }}</td>
                         @for (d of t.days; track d.dayNo) { <td [class.c-dim]="!d.planned">{{ d.planned ? d.won + ' / ' + d.planned : '—' }}</td> }
-                        <td>{{ t.planned }}</td><td>{{ t.won }}</td><td>{{ t.unclaimed }}</td>
+                        <td>{{ t.planned }}</td><td>{{ t.won }}</td><td>{{ t.unclaimed }}</td><td [class.c-dim]="!t.lapsed">{{ t.lapsed ?? 0 }}</td>
                         <td class="l"><div class="a-bar" role="progressbar" [attr.aria-label]="m.model + ' ' + tierLabel(t.tierNo) + ' won'" [attr.aria-valuenow]="pct(t.won, t.planned)" aria-valuemin="0" aria-valuemax="100"><i [style.width.%]="pct(t.won, t.planned)"></i></div></td>
                       </tr>
                     }
                     <tr class="c-total">
                       <th scope="row" class="l">All prizes</th><td></td>
                       @for (d of m.dayTotals; track d.dayNo) { <td>{{ d.won }} / {{ d.planned }}</td> }
-                      <td>{{ m.planned }}</td><td>{{ m.won }}</td><td>{{ m.planned - m.won }}</td><td></td>
+                      <td>{{ m.planned }}</td><td>{{ m.won }}</td><td>{{ m.planned - m.won - (m.lapsed ?? 0) }}</td><td>{{ m.lapsed ?? 0 }}</td><td></td>
                     </tr>
                   </tbody>
                 </table>
@@ -250,7 +250,7 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
               <thead><tr>
                 <th scope="col" class="l">Entered (IST)</th><th scope="col" class="l">Result</th><th scope="col" class="l">Name</th>
                 <th scope="col" class="l">Phone</th><th scope="col" class="l">Email</th><th scope="col" class="l">IMEI</th>
-                <th scope="col" class="l">Model</th><th scope="col" class="l">Store</th><th scope="col">Amount</th>
+                <th scope="col" class="l">Model</th><th scope="col" class="l">Quiz</th><th scope="col" class="l">Store</th><th scope="col">Amount</th>
                 <th scope="col" class="l">Coupon</th><th scope="col" class="l">Coupon status</th><th scope="col" class="l">Valid until / redeemed at</th>
               </tr></thead>
               <tbody>
@@ -260,6 +260,11 @@ const DEFAULT_CAMPAIGN = ADMIN_COUPON_CAMPAIGN;
                     <td class="l"><span class="a-badge" [class.c-won]="r.result === 'won'" [class.c-lost]="r.result === 'lost'">{{ r.result === 'won' ? 'WON' : 'Did not win' }}</span></td>
                     <td class="l">{{ r.name }}</td><td class="l">{{ r.phone }}</td><td class="l">{{ r.email }}</td>
                     <td class="l mono">{{ r.maskedImei }}</td><td class="l">{{ r.model }}</td>
+                    <td class="l">
+                      @if (r.quiz; as q) {
+                        <span class="a-badge" [class.c-won]="q.passed" [class.c-lost]="!q.passed">{{ q.correct }}/{{ q.total }} {{ q.passed ? '✓' : '✗' }}</span>
+                      } @else { — }
+                    </td>
                     <td class="l">{{ r.storeName }} <small class="muted">({{ r.storeCode }})</small></td>
                     <td>{{ r.amount ? 'Rs ' + fmt(r.amount) : '—' }}</td>
                     <td class="l mono">{{ r.couponCode ?? '—' }}</td>

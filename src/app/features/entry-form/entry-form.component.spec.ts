@@ -18,7 +18,7 @@ describe('EntryFormComponent', () => {
       submitting: false,
       lastOutcome: null,
       completed: null,
-      storeId: null,
+      storeId: null, quiz: null,
     });
     submit = vi.fn(() => of({ kind: 'rejected' }));
     await TestBed.configureTestingModule({
