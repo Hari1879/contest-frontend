@@ -3,7 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { catchError, EMPTY, merge, Subject, switchMap, timer } from 'rxjs';
 import { AdminApiService } from '../data/admin-api.service';
-import { CouponDayReport } from '../data/coupons-admin.models';
+import { CouponDayReport, REJECT_REASON_LABELS } from '../data/coupons-admin.models';
+
+/** Day-one alarm: this many "IMEI not in the eligible list" attempts in a day usually means a store's IMEIs are missing. */
+const NOT_LISTED_ALERT = 5;
 import { formatInr } from '../data/reward-plan.calc';
 
 const REFRESH_MS = 30_000;
@@ -26,6 +29,13 @@ const PRIZE_LABEL: Record<string, string> = { FIRST: '1st prize', SECOND: '2nd p
       </div>
 
       @if (r(); as x) {
+        @if (notListed() >= alertAt) {
+          <p class="alert alert-error d-alert" role="alert">
+            <strong>{{ notListed() }} attempts {{ isToday() ? 'today' : 'on this day' }} used an IMEI that is not in the eligible list.</strong>
+            This usually means a store's IMEIs are missing from the list. Ask the stores which phones were sold and check that their
+            IMEIs were imported (imeis:import), then run campaign:validate.
+          </p>
+        }
         <div class="c-tiles" aria-label="Day totals">
           <div class="c-tile"><span>Participants</span><strong>{{ x.totals.participants }}</strong><small>{{ x.totals.entries }} entries (1 per IMEI)</small></div>
           <div class="c-tile c-good"><span>Winners</span><strong>{{ x.totals.won }}</strong><small>Rs {{ fmt(x.totals.wonValue) }} won</small></div>
@@ -83,6 +93,13 @@ const PRIZE_LABEL: Record<string, string> = { FIRST: '1st prize', SECOND: '2nd p
           </div>
         }
 
+        @if (x.notEntered?.length) {
+          <h3>Attempts not entered ({{ x.totals.notEntered }})</h3>
+          <ul class="d-reasons">
+            @for (n of x.notEntered; track n.reason) { <li><span>{{ reason(n.reason) }}</span><strong>{{ n.count }}</strong></li> }
+          </ul>
+        }
+
         @if (x.stores.length) {
           <h3>Stores on this day</h3>
           <div class="a-scroll">
@@ -136,6 +153,9 @@ const PRIZE_LABEL: Record<string, string> = { FIRST: '1st prize', SECOND: '2nd p
     .d-model strong { font-size: 18px; }
     h3 { margin: 8px 0 0; font-size: 17px; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .d-alert { margin: 0; }
+    .d-reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: 520px; }
+    .d-reasons li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--c-border); }
   `,
 })
 export class CouponDayComponent {
@@ -145,6 +165,9 @@ export class CouponDayComponent {
   readonly showParticipants = output<string>();
 
   protected readonly fmt = formatInr;
+  protected readonly alertAt = NOT_LISTED_ALERT;
+  /** "IMEI not in the eligible list" attempts on the shown day. */
+  protected readonly notListed = computed(() => this.r()?.notEntered?.find((n) => n.reason === 'imei_not_in_campaign')?.count ?? 0);
   protected readonly r = signal<CouponDayReport | null>(null);
   protected readonly failed = signal(false);
   /** '' = today (server's IST date). */
@@ -183,6 +206,10 @@ export class CouponDayComponent {
     const next = new Date(Date.parse(`${base}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
     if (this.today() && next > this.today()) return;
     this.pick(next);
+  }
+
+  protected reason(code: string): string {
+    return REJECT_REASON_LABELS[code] ?? code.replace(/_/g, ' ');
   }
 
   protected prizesOf(model: string) {

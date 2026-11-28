@@ -15,13 +15,16 @@ import { InrPipe } from '../../shared/inr.pipe';
     @let c = data().coupon;
     @if (status() === 'redeemed') {
       <section class="redeemed" role="status" aria-live="polite" aria-labelledby="redeemed-title">
+        <p class="live" aria-hidden="true"><span class="dot"></span> LIVE</p>
         <p class="big-check" aria-hidden="true">✓</p>
         <h1 id="redeemed-title">REDEEMED</h1>
         <p class="amount">{{ c.amount | inr }}</p>
         <p class="code mono">{{ c.code }}</p>
         <p class="store">{{ c.storeName }}</p>
-        <p class="time">{{ c.redeemedAtIst }}</p>
+        <p class="time">{{ c.redeemedAtIst }}@if (redeemedAgo(); as ago) { · {{ ago }} }</p>
+        <p class="clock" aria-label="Current time">Now {{ clock() }} IST</p>
         <p class="fine">Accessories only · {{ c.model }} · IMEI {{ c.maskedImei }}</p>
+        <p class="staff">Store staff: the clock above must be ticking. A screenshot or a stopped screen is not valid.</p>
       </section>
     } @else {
       <section class="coupon card" aria-labelledby="coupon-title">
@@ -91,6 +94,14 @@ import { InrPipe } from '../../shared/inr.pipe';
     .redeemed .store { font-size: 22px; font-weight: 700; margin: 0; }
     .redeemed .time { font-size: 20px; margin: 0; }
     .redeemed .fine { opacity: .85; font-size: 14px; }
+    .redeemed .clock { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; margin: 6px 0 0;
+      padding: 6px 14px; border-radius: 10px; background: rgb(255 255 255 / 15%); }
+    .redeemed .staff { font-size: 13px; opacity: .9; max-width: 320px; margin-top: 8px; }
+    .live { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 4px 12px; border-radius: 999px;
+      background: rgb(255 255 255 / 18%); font-weight: 800; letter-spacing: .12em; font-size: 13px; }
+    .live .dot { width: 10px; height: 10px; border-radius: 50%; background: #7CFC9A; animation: live-pulse 1.2s ease-in-out infinite; }
+    @keyframes live-pulse { 50% { opacity: .2; transform: scale(.6); } }
+    @media (prefers-reduced-motion: reduce) { .live .dot { animation: none; } }
   `,
 })
 export class CouponViewComponent implements OnInit {
@@ -107,6 +118,18 @@ export class CouponViewComponent implements OnInit {
   protected readonly error = signal('');
   private readonly now = signal(Date.now());
 
+  /** Live IST clock with seconds on the REDEEMED screen: a screenshot freezes it, a live screen keeps ticking. */
+  protected readonly clock = computed(() => new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
+  }).format(this.now()));
+
+  protected readonly redeemedAgo = computed(() => {
+    const at = this.data()?.coupon.redeemedAt;
+    if (!at) return '';
+    const min = Math.max(0, Math.floor((this.now() - Date.parse(at)) / 60_000));
+    return min < 1 ? 'just now' : min === 1 ? '1 minute ago' : min < 120 ? `${min} minutes ago` : `${Math.floor(min / 60)} hours ago`;
+  });
+
   /** Shown as EXPIRED the moment the clock passes the expiry, even before the server is asked again. */
   protected readonly status = computed<CouponStatus>(() => {
     const d = this.data();
@@ -116,7 +139,7 @@ export class CouponViewComponent implements OnInit {
 
   ngOnInit(): void {
     this.data.set(this.initial());
-    const timer = setInterval(() => this.now.set(Date.now()), 15_000);
+    const timer = setInterval(() => this.now.set(Date.now()), 1_000);
     this.destroyRef.onDestroy(() => clearInterval(timer));
   }
 

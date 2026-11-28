@@ -52,6 +52,8 @@ export interface CouponDayReport {
   prizes: { model: string; amount: number; won: number }[];
   stores: { storeCode: string; storeName: string; entries: number; participants: number; won: number; wonValue: number; redeemed: number }[];
   winners: CouponEntryRow[];
+  /** Why attempts on this day did not become entries. */
+  notEntered?: { reason: string; count: number }[];
 }
 
 export type TrendPeriod = 'day' | 'week' | 'month' | 'year';
