@@ -6,6 +6,7 @@ export const environment = {
   appKey: '9164ff218bafed3468a27498ebb82bcd0cf46b0f2f5855cf3ffd7aa76ce80858',
   // campaignId: 'MOBILE-PURCHASE-2026',
   // campaignId: 'MOBILE-PURCHASE-2026-TEST',
-  campaignId: 'VFEST-SOUTH-CHENNAI-2026-TEST',
+  // Live V-Fest store pilot. For a test build use `npm run build:vfest-test` (never put the -TEST id here).
+  campaignId: 'VFEST-SOUTH-CHENNAI-2026',
   requestTimeoutMs: 15000,
 };
